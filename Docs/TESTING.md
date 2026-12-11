@@ -22,3 +22,9 @@ Do not treat CI, simulated sensors or successful packaging as evidence that actu
 ## v0.2.0 additional tests
 
 See CLOSED-LID.md for the signed-helper test matrix. No native hardware checks were performed in the Linux development environment. The DMG window and background must be checked on the actual macOS build. Verify the app and Applications link appear without overlapping labels, then test copying to Applications.
+
+## v0.2.4 CI and installer checks
+
+- Verify a successful main run finishes without the trust-removal hang, within the ten-minute job limit. The cleanup step has a one-minute limit.
+- Download the single `.dmg` from Actions and confirm it is a disk image, not a ZIP. A release tag is optional. Verify tagged release download independently.
+- Mount the DMG: check heading, instructions, centered arrow, native app and Applications icons, labels, footer, and no clipped or overlapping elements. Drag to Applications.

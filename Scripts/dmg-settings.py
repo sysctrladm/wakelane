@@ -1,15 +1,15 @@
-# Portlane-style Finder layout; arrow is the only background artwork.
+# Mailane-style Finder layout: background contains text and arrow only.
 import os
 app = os.path.abspath(defines['app'])
 files = [app]
 symlinks = {'Applications': '/Applications'}
 icon = os.path.join(app, 'Contents', 'Resources', 'AppIcon.icns')
 background = os.path.abspath('Resources/Installer/background.png')
-window_rect = ((180, 160), (590, 240))
-icon_locations = {'Wakelane.app': (142, 101), 'Applications': (442, 101)}
-hide_extensions = []
-icon_size = 88
-text_size = 14
+window_rect = ((180, 160), (740, 400))
+icon_locations = {'Wakelane.app': (187, 198), 'Applications': (555, 198)}
+hide_extensions = ['Wakelane.app']
+icon_size = 120
+text_size = 15
 format = 'UDZO'
 show_status_bar = False
 show_toolbar = False

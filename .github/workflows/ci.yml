@@ -10,7 +10,9 @@ permissions:
 jobs:
   macos:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 10
+    outputs:
+      dmg_name: ${{ steps.dmg.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests and macOS compile
@@ -58,7 +60,7 @@ jobs:
             # expected fingerprint above pins this exact certificate. Let macOS
             # evaluate its code-signing policy after installing scoped trust.
             /usr/bin/openssl x509 -inform DER -in "$public" -noout -checkend 0
-            # Mark before adding trust so cleanup runs even if verification fails.
+            # Mark before adding trust for diagnostic cleanup.
             touch "$RUNNER_TEMP/wakelane-trust-attempted"
             sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$public"
             security verify-cert -c "$public" -p codeSign
@@ -100,31 +102,49 @@ jobs:
           xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" --wait
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
-      - name: Upload DMG only
-        uses: actions/upload-artifact@v4
+      - name: Locate the single DMG
+        id: dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/Wakelane-*.dmg)
+          [[ ${#files[@]} == 1 ]] || { echo 'Expected exactly one DMG.' >&2; exit 1; }
+          [[ -f "${files[0]}" ]]
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          echo "name=${files[0]##*/}" >> "$GITHUB_OUTPUT"
+      - name: Upload DMG only (no ZIP)
+        uses: actions/upload-artifact@v7
         with:
-          name: Wakelane-DMG
-          path: dist/*.dmg
+          path: ${{ steps.dmg.outputs.path }}
+          archive: false
           if-no-files-found: error
           retention-days: 14
       - name: Remove signing material
         if: always()
+        timeout-minutes: 1
+        shell: bash
         run: |
-          if [[ -f "$RUNNER_TEMP/wakelane-signing.cer" && -f "$RUNNER_TEMP/wakelane-trust-attempted" ]]; then
-            sudo security remove-trusted-cert -d "$RUNNER_TEMP/wakelane-signing.cer" || true
-          fi
-          security delete-keychain "$RUNNER_TEMP/wakelane-signing.keychain-db" || true
+          # This job uses a fresh GitHub-hosted macOS VM, not a persistent runner.
+          # Do not call remove-trusted-cert: it can hang on hosted macOS runners.
+          # Scoped certificate trust disappears when the disposable VM is removed.
+          set -euo pipefail
           rm -f "$RUNNER_TEMP/wakelane-signing.p12" "$RUNNER_TEMP/wakelane-signing.cer" "$RUNNER_TEMP/wakelane-trust-attempted"
+          keychain="$RUNNER_TEMP/wakelane-signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security delete-keychain "$keychain" || echo '::warning::Temporary signing keychain deletion failed; hosted VM will be discarded.'
+          fi
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: macos
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: Wakelane-DMG
+          name: ${{ needs.macos.outputs.dmg_name }}
           path: release
       - name: Publish direct DMG download as prerelease
         env:

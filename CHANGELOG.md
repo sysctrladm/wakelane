@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4 — Installer and CI refinement
+
+- Avoid the hanging trust-removal operation on disposable hosted macOS runners; retain temporary private key and keychain cleanup.
+- Bound the build and release jobs to ten minutes each and signing cleanup to one minute.
+- Upload a single raw DMG with upload-artifact v7; download the matching artifact with v8 for optional tagged releases.
+- Match the Mailane-inspired installer layout with heading, instructions, centered arrow and platform footer.
+- Signing credentials, certificate validation, closed-lid engine and menu bar icons unchanged. Native build, Finder appearance and hardware behavior still need validation.
+
 ## 0.2.3 — Signing workflow fix
 
 - Replace generic CA-chain verification of the pinned self-signed leaf with native macOS code-signing trust validation.
