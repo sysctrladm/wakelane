@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue() {
             powerSourceNotifications = source
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-            CFRunLoopAddSource(CFRunLoopGetMain(), source, RunLoop.Mode.eventTracking.rawValue as CFString)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, CFRunLoopMode(rawValue: RunLoop.Mode.eventTracking.rawValue as CFString))
         }
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
