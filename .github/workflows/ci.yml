@@ -1,0 +1,42 @@
+name: Build Wakelane
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Unit tests and macOS compile
+        run: swift test
+      - name: Build and package developer preview
+        run: bash Scripts/package.sh
+      - name: Create DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+          dmg="Wakelane-${version}-$(uname -m)-developer-preview.dmg"
+          staging=$(mktemp -d)
+          trap 'rm -rf "$staging"' EXIT
+          ditto dist/Wakelane.app "$staging/Wakelane.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname Wakelane -srcfolder "$staging" -format UDZO "dist/$dmg"
+          (cd dist && shasum -a 256 "$dmg" > "$dmg.sha256")
+      - name: Upload developer preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wakelane-developer-preview
+          path: |
+            dist/*-developer-preview.zip
+            dist/*-developer-preview.dmg
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14

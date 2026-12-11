@@ -1,0 +1,20 @@
+# Validation checklist
+
+## Automated
+
+`swift test` runs deterministic policy tests for deadlines, unlimited sessions, AC-only pause/resume, low battery, unknown sensors and thermal state. These tests do not exercise IOKit, AppKit, actual sensors or hardware sleep. Linux only builds WakelaneCore. GitHub CI adds macOS compilation and packaging. No claims of physical verification are made.
+
+## macOS manual checks (before tagging)
+
+- Launch from Applications. Verify only menu bar icon is shown, no Dock icon. Check both system appearances and menu bar scale. Icon states use identical cup geometry and a detached bolt in the reserved closed-lid asset.
+- With no active session, `pmset -g assertions` should not list Wakelane assertions. Other apps may still prevent sleep.
+- Keep awake: check the Wakelane system assertion appears; display can still sleep. Keep display awake: confirm both Wakelane assertion types exist. Stop: confirm both are gone. Use `pmset -g assertions` again after 20 seconds to check renewal.
+- Set 15-minute duration, confirm countdown and removal at expiry. Change duration for next session without altering current session. Verify unlimited mode can be ended manually.
+- Enable AC-only and unplug at a safe charge level above cutoff. Check outline cup with pause bars and no Wakelane assertions. Reconnect before expiry; verify renewed assertions. Let a paused session expire and confirm no resume.
+- Choose battery cutoff above current safe battery charge (if possible). Verify the session is ended on battery without auto-resume. Do not intentionally overheat or deeply discharge hardware; thermal and bad sensor outcomes are covered by policy tests, real-world sensor mapping remains to verify.
+- Trigger normal sleep through the Apple menu, wake and confirm session ends. Closing lid should follow ordinary macOS behavior (not an override).
+- Quit app and verify no Wakelane assertions. For abrupt termination, use Activity Monitor Force Quit and confirm assertions disappear. On a test Mac with no critical work, suspend app briefly and verify timeout leases expire, then resume and stop. Record discrepancies before release.
+- Enable/disable Launch at login from installed app; verify System Settings and restart. It must start inactive. Check Copy diagnostics and About.
+- Test on MacBook with battery and desktop Mac without battery, and on each intended macOS release/architecture. Record exact model, OS and outcome.
+
+Do not treat CI, simulated sensors or successful packaging as evidence that actual closed-lid operation or thermal behavior works.
