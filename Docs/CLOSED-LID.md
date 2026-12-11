@@ -14,7 +14,7 @@ Settings → Secrets and variables → Actions → New repository secret. Use yo
 - `MACOS_CERTIFICATE_PASSWORD`
 - `MACOS_SIGN_IDENTITY` (full Developer ID Application identity)
 
-Optional notarization (all three required together): `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID`. Use existing credentials if available. A paid Apple Developer Program membership is generally required for Developer ID distribution. CI signs the helper before the app, then signs and optionally notarizes the DMG. An ad-hoc build deliberately cannot activate the helper.
+Optional notarization (all three required together): `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID`. Use existing credentials if available. A paid Apple Developer Program membership is generally required for Developer ID distribution. CI signs the helper before the app. Developer ID builds sign and optionally notarize the DMG; self-signed previews leave only the outer DMG unsigned. An ad-hoc build deliberately cannot activate the helper.
 
 ## Hardware validation (not performed)
 

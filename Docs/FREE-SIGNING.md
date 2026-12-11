@@ -16,7 +16,7 @@ Open https://github.com/sysctrladm/wakelane/settings/secrets/actions and add the
 
 Clear the clipboard after entering secrets with `printf '' | pbcopy`. Limit write access to this repository; a modified workflow running on a trusted branch could access the signing key. Do not expose secrets to pull requests. The P12 and password are both necessary for release signing.
 
-For v0.2.4, reuse all three existing secrets and the original certificate. The workflow pins the imported leaf fingerprint, checks expiration, adds scoped runner-only code-signing trust and uses `security verify-cert -p codeSign` rather than treating the self-signed leaf as a CA. Any validation failure stops the build.
+For v0.2.5, reuse all three existing secrets and the original certificate. The workflow pins the imported leaf fingerprint, checks expiration, adds scoped runner-only code-signing trust and uses `security verify-cert -p codeSign` rather than treating the self-signed leaf as a CA. Any validation failure stops the build.
 
 Push the approved update. The main workflow imports the certificate into a disposable keychain, adds code-signing-only trust for the self-signed certificate on the ephemeral runner, signs both binaries and checks the expected requirements. The build must pass before tagging. With no secrets, main builds remain ad-hoc (ordinary modes only); tagged releases now require certificate signing. The tag must match the app version. A self-signed build skips Apple notarization and does not use Apple's timestamp server. CI removes temporary signing files and keychain; scoped runner trust is left to disposal of the fresh GitHub-hosted VM to avoid a known hanging trust-removal command. Do not reuse this cleanup policy on persistent self-hosted runners.
 
@@ -29,3 +29,9 @@ Push the approved update. The main workflow imports the certificate into a dispo
 5. Test on a ventilated desk, no external display, first AC then battery above cutoff. Lock the screen manually (Control-Command-Q), start with a short session, verify closed-lid mode and test background activity from a second device or a timestamped harmless process. Reopen, end session, check `pmset -g` and normal sleep. Test crash recovery before relying on the feature. Never operate in a bag. See CLOSED-LID.md and TESTING.md.
 
 A successful codesign check is not proof that macOS will register the daemon or that closed-lid sleep is prevented. If the signed build fails, do not remove authentication or enable unrestricted root operations. Keep ordinary modes available and investigate the exact failure.
+
+## v0.2.5 troubleshooting
+
+The self-signed preview DMG is intentionally unsigned as a container; the app and helper are still signed with the same original certificate. This does not bypass Gatekeeper or promise warning-free launch. For a trusted build, use Apple's normal per-item approval if offered. Developer ID signing/notarization remains supported.
+
+When Start fails, select Copy diagnostics in the new error alert or menu. It records the registration status, XPC error, last helper response and restoration acknowledgement. Report those details, not your signing secrets. Do not remove signature checks or force sleep settings to make the icon active. The lid sensor is now discovered by IOKit service class instead of a fixed path; actual sensor and sleep override behavior still needs hardware testing.

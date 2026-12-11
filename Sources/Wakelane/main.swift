@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var durationMinutes = 120 // 0 = unlimited
     private var policy = SafetyPolicy()
     private var lastMessage = "Normal macOS sleep"
+    private var lastClosedLidFailure = "None"
     private var environment = Environment(power: .unknown, batteryPercent: nil, thermal: .unknown)
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
@@ -61,15 +62,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if session.mode == .closedLid {
                     closedLid.renew(now: time, remaining: session.remaining(at: time), minimumBattery: policy.minimumBattery, acOnly: policy.acOnly) { [weak self] ok, message in
                         guard let self, self.session?.mode == .closedLid else { return }
-                        if !ok { self.stopSession(message: message) } else { self.refreshStatus() }
+                        if !ok { self.failClosedLid(message) } else { self.refreshStatus() }
                     }
+                    // A synchronous rejection may already have stopped the session.
+                    // Do not create an assertion for a rejected or pending session.
+                    guard self.session == session, closedLid.confirmed else { refreshStatus(); return }
                 }
                 do { try power.maintain(mode: session.mode, now: time, remaining: session.remaining(at: time)) }
-                catch { stopSession(message: error.localizedDescription); return }
+                catch {
+                    if session.mode == .closedLid { failClosedLid(error.localizedDescription) }
+                    else { stopSession(message: error.localizedDescription) }; return
+                }
             case .waitingForPower:
                 power.release()
-                if session.mode == .closedLid { stopSession(message: "AC disconnected — closed-lid session ended"); return }
-            case .stop(let reason): stopSession(message: reason.rawValue); return
+                if session.mode == .closedLid {
+                    if !closedLid.confirmed { failClosedLid("AC-only mode requires connected power") }
+                    else { stopSession(message: "AC disconnected — closed-lid session ended") }; return
+                }
+            case .stop(let reason):
+                if session.mode == .closedLid && !closedLid.confirmed && reason != .expired { failClosedLid(reason.rawValue) }
+                else { stopSession(message: reason.rawValue) }; return
             case nil: power.release()
             }
         }
@@ -78,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func start(_ mode: WakeMode) {
         power.release(); closedLid.stop()
         let duration = durationMinutes == 0 ? nil : Double(durationMinutes * 60)
-        if mode == .closedLid { closedLid.begin() }
+        if mode == .closedLid { lastClosedLidFailure = "None"; closedLid.begin() }
         session = Session(mode: mode, now: now, duration: mode == .closedLid ? min(duration ?? 7200, 14400) : duration)
         lastMessage = ""; tick(); rebuildMenu()
     }
@@ -86,8 +98,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         power.release(); closedLid.stop(); session = nil; decision = nil; lastMessage = message
         refreshStatus()
     }
+    private func failClosedLid(_ message: String) {
+        guard session?.mode == .closedLid else { return }
+        lastClosedLidFailure = message
+        stopSession(message: message)
+        // Present after the menu action / timer callback has returned.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.session == nil, self.lastClosedLidFailure == message, self.lastMessage == message else { return }
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Closed-lid mode stopped"
+            alert.informativeText = "\(message)\n\nDo not close the lid expecting the Mac to stay awake. Wakelane has ended its session and requested restoration if needed. Check diagnostics for the helper's response."
+            alert.addButton(withTitle: "Copy diagnostics")
+            alert.addButton(withTitle: "Close")
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn { self.copyDiagnostics() }
+        }
+    }
     private func image(_ name: String) -> NSImage? {
-        let size = NSSize(width: 17.6, height: 16)
+        let size = NSSize(width: 19.8, height: 18)
         let image = NSImage(size: size)
         for suffix in ["", "@2x"] {
             guard let url = Bundle.main.url(forResource: name + suffix, withExtension: "png", subdirectory: "MenuBar"),
@@ -185,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu()
     }
     @objc private func startClosedLid() {
+        guard session?.mode != .closedLid else { return }
         guard signingCertificateFingerprint() != nil else { showAlert("Signed build required", "This build has no signing certificate. Configure free signing in GitHub and download the new DMG. Ordinary modes remain available."); return }
         guard closedLid.available else { authorizeHelper(); return }
         let alert = NSAlert(); alert.messageText = "Start closed-lid mode?"
@@ -208,10 +238,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu()
     }
     @objc private func copyDiagnostics() {
-        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid helper: \(closedLid.available ? "authorized" : "unavailable")", "Closed-lid confirmed: \(closedLid.confirmed)"]
+        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid helper: \(closedLid.available ? "authorized" : "unavailable")", "Closed-lid confirmed: \(closedLid.confirmed)", "Helper registration status: \(closedLid.service.status.rawValue)", "Helper last event: \(closedLid.lastEvent)", "Helper restoration: \(closedLid.lastStop)", "Last closed-lid failure: \(lastClosedLidFailure)"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.2.4", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
+    @objc private func about() { showAlert("Wakelane 0.2.5", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

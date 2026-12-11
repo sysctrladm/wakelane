@@ -1,11 +1,15 @@
 import Foundation
 import Darwin
 import IOKit
+import OSLog
 import WakelaneCore
 import WakelaneMac
 
 // A single serial executor owns all writes to the global setting.
 final class Engine {
+    private let log = Logger(subsystem: "ir.rootprompt.wakelane", category: "ClosedLidHelper")
+    private var lastPowerError = "None"
+    private var lastJournalError = "None"
     private let queue = DispatchQueue(label: "ir.rootprompt.wakelane.helper.engine")
     private let journal = URL(fileURLWithPath: "/var/db/ir.rootprompt.wakelane/restore-sleep")
     private var owner: String?
@@ -33,28 +37,38 @@ final class Engine {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         process.arguments = arguments; process.standardOutput = pipe; process.standardError = pipe
         process.environment = ["PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"]
-        do { try process.run() } catch { return nil }
+        do { try process.run() } catch { lastPowerError = "pmset launch failed: \(error.localizedDescription)"; return nil }
         // Bound runtime. Kill a stuck child; a journal remains for retry.
         let deadline = DispatchTime.now() + .seconds(4)
         while process.isRunning && DispatchTime.now() < deadline { usleep(20_000) }
-        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        let timedOut = process.isRunning
+        if timedOut { kill(process.processIdentifier, SIGKILL) }
         process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        if timedOut { lastPowerError = "pmset timed out"; return nil }
+        if process.terminationStatus != 0 {
+            // Fixed commands only; keep output bounded in diagnostics.
+            lastPowerError = "pmset exit \(process.terminationStatus): \(String(output.prefix(300)))"
+        }
+        return (process.terminationStatus, output)
     }
     private func sleepDisabled() -> Bool? {
         guard let (code, text) = pmset(["-g"]), code == 0 else { return nil }
         for line in text.split(separator: "\n") {
             let fields = line.split(whereSeparator: { $0.isWhitespace })
             if fields.count >= 2 && ["sleepdisabled", "disablesleep"].contains(fields[0].lowercased()) {
-                if fields[1] == "1" { return true }; if fields[1] == "0" { return false }; return nil
+                if fields[1] == "1" { return true }; if fields[1] == "0" { return false }; lastPowerError = "Unrecognized SleepDisabled value"; return nil
             }
         }
         // pmset omits the flag on some machines when it is off.
         return false
     }
     private func writeFlag(_ value: Bool) -> Bool {
+        lastPowerError = "None"
         guard let (code, _) = pmset(["-a", "disablesleep", value ? "1" : "0"]), code == 0 else { return false }
-        return sleepDisabled() == value
+        guard let actual = sleepDisabled() else { return false }
+        guard actual == value else { lastPowerError = "SleepDisabled readback did not match requested value"; return false }
+        return true
     }
     private func journalBeforeWrite() -> Bool {
         do {
@@ -62,37 +76,47 @@ final class Engine {
             try Data("restore-to-zero\n".utf8).write(to: journal, options: .atomic)
             // Flush journal before setting the system flag.
             let fd = open(journal.path, O_RDONLY | O_NOFOLLOW)
-            guard fd >= 0 else { return false }; defer { close(fd) }
-            guard fsync(fd) == 0 else { return false }
+            guard fd >= 0 else { lastJournalError = "journal open errno \(errno)"; return false }; defer { close(fd) }
+            guard fsync(fd) == 0 else { lastJournalError = "journal fsync errno \(errno)"; return false }
             let dir = open(journal.deletingLastPathComponent().path, O_RDONLY)
-            guard dir >= 0 else { return false }; defer { close(dir) }
-            return fsync(dir) == 0
-        } catch { return false }
+            guard dir >= 0 else { lastJournalError = "directory open errno \(errno)"; return false }; defer { close(dir) }
+            guard fsync(dir) == 0 else { lastJournalError = "directory fsync errno \(errno)"; return false }
+            return true
+        } catch { lastJournalError = error.localizedDescription; return false }
     }
     @discardableResult private func restore() -> Bool {
         if let owner { retired.insert(owner) }
         owner = nil; leaseEnd = 0; absoluteEnd = 0; wasClosed = false
         guard recoveryRequired || FileManager.default.fileExists(atPath: journal.path) else { return true }
         recoveryRequired = true
-        guard writeFlag(false) else { return false }
+        guard writeFlag(false) else { log.error("Recovery failed: \(self.lastPowerError, privacy: .public)"); return false }
         do { try FileManager.default.removeItem(at: journal) } catch {
             if FileManager.default.fileExists(atPath: journal.path) { return false }
         }
         recoveryRequired = false; return true
     }
     private func lidClosed() -> Bool? {
-        let root = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/IOPMrootDomain")
+        // Match the power-management service by class, not a model-specific registry path.
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard root != 0 else { return nil }; defer { IOObjectRelease(root) }
         return IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool
     }
-    private func safe(_ policy: SafetyPolicy) -> Bool {
+    private func safetyFailure(_ policy: SafetyPolicy) -> String? {
         let environment = readEnvironment()
-        guard let battery = environment.batteryPercent, (0...100).contains(battery), battery > policy.minimumBattery, lidClosed() != nil else { return false }
-        return SafetyEngine.evaluate(session: Session(mode: .closedLid, now: 0, duration: nil), environment: environment, policy: policy, now: 0) == .active
+        if let failure = ClosedLidPreflight.failure(environment: environment, policy: policy, lidKnown: lidClosed() != nil) { return failure }
+        return nil
     }
     private func check() {
         if owner == nil { if recoveryRequired { _ = restore() }; return }
-        guard now < leaseEnd, now < absoluteEnd, safe(policy), sleepDisabled() == true else { _ = restore(); return }
+        let failure: String?
+        if now >= leaseEnd || now >= absoluteEnd { failure = "Lease or session expired" }
+        else if let reason = safetyFailure(policy) { failure = reason }
+        else if sleepDisabled() != true { failure = "Sleep override no longer confirmed" }
+        else { failure = nil }
+        if let failure {
+            log.notice("Watchdog restoring sleep: \(failure, privacy: .public)")
+            _ = restore(); return
+        }
         if let closed = lidClosed() {
             if closed && !wasClosed { _ = pmset(["displaysleepnow"]) }
             wasClosed = closed
@@ -107,13 +131,27 @@ final class Engine {
                 _ = self.restore(); reply(false, "Lease expired or system state changed"); return
             }
             let requestedPolicy = SafetyPolicy(acOnly: acOnly, minimumBattery: minimum)
-            guard self.safe(requestedPolicy) else { if self.owner == token { _ = self.restore() }; reply(false, "Safety conditions not met"); return }
+            if let failure = self.safetyFailure(requestedPolicy) {
+                if self.owner == token { _ = self.restore() }
+                self.log.error("Preflight rejected: \(failure, privacy: .public)")
+                reply(false, failure); return
+            }
             if self.owner == nil {
-                guard !self.recoveryRequired, self.sleepDisabled() == false else { reply(false, "Existing sleep override or recovery pending"); return }
-                guard self.journalBeforeWrite() else { reply(false, "Cannot write recovery journal"); return }
+                guard !self.recoveryRequired else { reply(false, "Previous sleep recovery pending"); return }
+                self.lastPowerError = "None"
+                guard let disabled = self.sleepDisabled() else { reply(false, "Cannot read sleep setting: \(self.lastPowerError)"); return }
+                guard !disabled else { reply(false, "An existing system-wide sleep override is active; stop the other override first"); return }
+                guard self.journalBeforeWrite() else {
+                    reply(false, "Cannot persist recovery journal: \(self.lastJournalError)"); return
+                }
                 self.recoveryRequired = true
-                guard self.writeFlag(true) else { _ = self.restore(); reply(false, "macOS refused sleep override"); return }
+                guard self.writeFlag(true) else {
+                    let failure = self.lastPowerError
+                    let restored = self.restore()
+                    reply(false, "macOS sleep override failed: \(failure). \(restored ? "Restore verified." : "Recovery pending; watchdog will retry.")"); return
+                }
                 self.owner = token; self.absoluteEnd = self.now + 4 * 3600
+                self.log.notice("Sleep override verified")
             }
             self.policy = requestedPolicy
             guard self.now < self.absoluteEnd else { _ = self.restore(); reply(false, "Session safety limit reached"); return }
@@ -125,7 +163,7 @@ final class Engine {
         queue.async {
             guard self.owner == nil || self.owner == token else { reply(false, "Not session owner"); return }
             self.retired.insert(token)
-            let ok = self.restore(); reply(ok, ok ? "Normal sleep restored" : "Recovery pending; watchdog will retry")
+            let ok = self.restore(); reply(ok, ok ? "Wakelane override released or not acquired" : "Recovery pending; watchdog will retry")
         }
     }
 }
@@ -146,7 +184,10 @@ final class Listener: NSObject, NSXPCListenerDelegate {
         connection.resume(); return true
     }
 }
-guard geteuid() == 0, let fingerprint = signingCertificateFingerprint() else { exit(78) }
+let startupLog = Logger(subsystem: "ir.rootprompt.wakelane", category: "ClosedLidHelper")
+guard geteuid() == 0 else { startupLog.error("Helper not running as root"); exit(78) }
+guard let fingerprint = signingCertificateFingerprint() else { startupLog.error("Helper signing identity validation failed"); exit(78) }
+startupLog.notice("Authenticated helper starting")
 let delegate = Listener(fingerprint: fingerprint)
 let listener = NSXPCListener(machServiceName: helperID)
 listener.delegate = delegate; listener.resume()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5 — Closed-lid diagnostics and visual corrections
+
+- Surface startup/helper failures with copyable diagnostics, registration and restoration status. Prevent stale assertions after immediate activation rejection; use per-request IDs for asynchronous callbacks.
+- Resolve the lid sensor by IOKit service class and report specific preflight, recovery journal and power-setting errors. Existing certificate pinning, safety limits, journal and watchdog remain mandatory. Hardware activation is still unverified.
+- Render all five menu bar symbols at 18 pt with slightly stronger strokes, fixed cup geometry and fixed item width.
+- Increase Mailane-style DMG window to 740 × 440 pt and use a two-resolution background with footer padding.
+- Keep self-signed preview DMG container unsigned while retaining signed app/helper; Developer ID builds remain signed. Direct DMG downloads and CI timeouts unchanged.
+
 ## 0.2.4 — Installer and CI refinement
 
 - Avoid the hanging trust-removal operation on disposable hosted macOS runners; retain temporary private key and keychain cleanup.

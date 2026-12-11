@@ -6,7 +6,7 @@
 
 ## macOS manual checks (before tagging)
 
-- Launch from Applications. Verify only menu bar icon is shown, no Dock icon. Check both system appearances and menu bar scale. Switch repeatedly between normal sleep, keep awake and keep display awake; check that the cup, saucer and adjacent menu bar items do not move. Verify paused state by unplugging AC during an AC-only session. Check the closed-lid icon on an authorized signed build only. All five icons use a fixed 17.6 × 16-point rendered image, a 30-point status item and detached markers.
+- Launch from Applications. Verify only menu bar icon is shown, no Dock icon. Check both system appearances and menu bar scale. Switch repeatedly between normal sleep, keep awake and keep display awake; check that the cup, saucer and adjacent menu bar items do not move. Verify paused state by unplugging AC during an AC-only session. Check the closed-lid icon on an authorized signed build only. All five icons use a fixed 19.8 × 18-point rendered image, a 30-point status item and detached markers.
 - With no active session, `pmset -g assertions` should not list Wakelane assertions. Other apps may still prevent sleep.
 - Keep awake: check the Wakelane system assertion appears; display can still sleep. Keep display awake: confirm both Wakelane assertion types exist. Stop: confirm both are gone. Use `pmset -g assertions` again after 20 seconds to check renewal.
 - Set 15-minute duration, confirm countdown and removal at expiry. Change duration for next session without altering current session. Verify unlimited mode can be ended manually.
@@ -28,3 +28,11 @@ See CLOSED-LID.md for the signed-helper test matrix. No native hardware checks w
 - Verify a successful main run finishes without the trust-removal hang, within the ten-minute job limit. The cleanup step has a one-minute limit.
 - Download the single `.dmg` from Actions and confirm it is a disk image, not a ZIP. A release tag is optional. Verify tagged release download independently.
 - Mount the DMG: check heading, instructions, centered arrow, native app and Applications icons, labels, footer, and no clipped or overlapping elements. Drag to Applications.
+
+## v0.2.5 checks
+
+- Verify all five status symbols at 18 pt on a physical Mac; cup position and 30 pt item width stay fixed.
+- Mount the 740 × 440 installer and inspect both footer lines at normal and Retina scale; Finder settings may override extension visibility.
+- Confirm `hdiutil verify` passes and the enclosed app and helper still meet the pinned signing requirements. A self-signed preview has an unsigned outer DMG; normal Gatekeeper approval may still be necessary.
+- On a ventilated MacBook, choose a short closed-lid session. The lightning icon must only appear after an authenticated helper confirms SleepDisabled. If activation fails, record the error alert and Copy diagnostics (including helper event and restoration acknowledgement). Check `pmset -g` before closing the lid. Use `sudo launchctl print system/ir.rootprompt.wakelane.helper` and `log show --last 5m --predicate 'subsystem == "ir.rootprompt.wakelane"' --style compact` if needed. No hardware verification is implied by unit tests.
+- If a safety condition fails before activation, an error should appear and no Wakelane assertion should be created. Cancel a pending session and verify no stale reply changes the icon or activates another session. Stop an active session and verify the Wakelane override is released. Test timeout and crash recovery without deliberate overheating or discharge.

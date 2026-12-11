@@ -76,3 +76,17 @@ public enum MenuBarIcon: String, Sendable {
         }
     }
 }
+
+/// Closed-lid preflight diagnostics; all original helper safety gates remain mandatory.
+public enum ClosedLidPreflight {
+    public static func failure(environment: Environment, policy: SafetyPolicy, lidKnown: Bool) -> String? {
+        guard lidKnown else { return "MacBook lid state unavailable (AppleClamshellState)" }
+        guard let battery = environment.batteryPercent, (0...100).contains(battery) else { return "Battery sensor unavailable" }
+        guard battery > policy.minimumBattery else { return "Battery at or below \(policy.minimumBattery)% safety cutoff" }
+        switch SafetyEngine.evaluate(session: Session(mode: .closedLid, now: 0, duration: nil), environment: environment, policy: policy, now: 0) {
+        case .active: return nil
+        case .waitingForPower: return "AC-only mode requires connected power"
+        case .stop(let reason): return reason.rawValue
+        }
+    }
+}
