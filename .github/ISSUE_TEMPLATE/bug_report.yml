@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a reproducible problem with Wakelane Native Edition.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Search existing issues first. Do not include passwords, tokens, private keys or personal information. Report vulnerabilities privately using SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Wakelane version
+      description: Open About Wakelane to check the version.
+      placeholder: "0.3.2"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and hardware
+      placeholder: "macOS version and build, Mac model or Apple Silicon chip"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Affected mode or component
+      options:
+        - Normal sleep
+        - Keep awake
+        - Keep display awake
+        - Waiting for power / AC-only
+        - Battery or thermal protection
+        - Menu bar icon or interface
+        - Launch at login
+        - Installation / migration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Describe power source, session duration and relevant settings. Avoid unsafe tests.
+      placeholder: "1. Open Wakelane\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics or screenshots (optional)
+      description: Use Copy diagnostics from the menu. Review and redact personal or sensitive information before posting.
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched for an existing report and removed sensitive information.
+          required: true

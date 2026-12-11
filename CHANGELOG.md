@@ -1,7 +1,13 @@
 # Changelog
 
+All notable changes to Wakelane are documented here. Older entries describe historical development builds and their verification status at the time. For new installations, use the current Native Edition.
 
-## 0.3.2 — Menu bar sizing
+## 0.3.2 — Native Edition · first public release
+
+- Public release documentation and MIT license added; the application and its version remain unchanged.
+- Includes ordinary system and display idle-sleep prevention, timers, AC-only mode, battery and thermal protections, and optional launch at login.
+- Ad-hoc signed, non-notarized Apple Silicon DMG for macOS 13 or later.
+- Fresh installs require no privileged helper. Users who authorized the 0.2.x helper must follow the [migration guide](Docs/MIGRATION.md) before upgrading.
 
 - Uniformly scale all four cup icons to 16-point nominal visible height (80% of original v0.3.0 dimensions).
 - Reduce fixed status item width from 31 to 28 points; preserve cup geometry and relative stroke weights.
