@@ -15,6 +15,9 @@ BUNDLE="$STAGE/Wakelane.app"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources" "$STAGE/AppIcon.iconset"
 cp "$BIN" "$BUNDLE/Contents/MacOS/Wakelane"
 cp Resources/Info.plist "$BUNDLE/Contents/Info.plist"
+# Include the MIT notice in every distributed application bundle.
+cp LICENSE "$BUNDLE/Contents/Resources/LICENSE"
+cmp LICENSE "$BUNDLE/Contents/Resources/LICENSE"
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" Resources/Branding/logo-dark.png --out "$STAGE/AppIcon.iconset/icon_${size}x${size}.png" >/dev/null
   double=$((size*2))

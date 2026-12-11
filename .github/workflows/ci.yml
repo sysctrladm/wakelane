@@ -110,16 +110,13 @@ jobs:
           fi
 
           if [[ -z "$release_json" ]]; then
-            gh release create "$tag" "$dmg" LICENSE --verify-tag --latest \
+            gh release create "$tag" "$dmg" --verify-tag --latest \
               --title "Wakelane $tag" \
-              --notes 'Native macOS menu bar utility. macOS 13+ · Apple Silicon. Ad-hoc signed, not Apple-notarized. See the README for installation and legacy migration; MIT license notice attached.'
+              --notes 'Native macOS menu bar utility. macOS 13+ · Apple Silicon. Ad-hoc signed, not Apple-notarized. See the README for installation and legacy migration; MIT license notice included in the application bundle.'
           else
             # Recover incomplete releases without clobbering any existing asset.
             if ! jq -e --arg name "$DMG_NAME" 'any(.assets[]; .name == $name and .size > 0)' <<< "$release_json" >/dev/null; then
               gh release upload "$tag" "$dmg"
-            fi
-            if ! jq -e 'any(.assets[]; .name == "LICENSE" and .size > 0)' <<< "$release_json" >/dev/null; then
-              gh release upload "$tag" LICENSE
             fi
             gh release edit "$tag" --draft=false --prerelease=false --latest
           fi
