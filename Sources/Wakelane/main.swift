@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var environment = Environment(power: .unknown, batteryPercent: nil, thermal: .unknown)
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
-    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let status = NSStatusBar.system.statusItem(withLength: 30)
     private let menu = NSMenu()
     private var headline: NSMenuItem?
     private var details: NSMenuItem?
@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid helper: \(closedLid.available ? "authorized" : "unavailable")", "Closed-lid confirmed: \(closedLid.confirmed)"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.2.0", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
+    @objc private func about() { showAlert("Wakelane 0.2.1", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

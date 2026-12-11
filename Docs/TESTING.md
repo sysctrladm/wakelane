@@ -6,7 +6,7 @@
 
 ## macOS manual checks (before tagging)
 
-- Launch from Applications. Verify only menu bar icon is shown, no Dock icon. Check both system appearances and menu bar scale. Icon states use identical cup geometry and a detached bolt in the reserved closed-lid asset.
+- Launch from Applications. Verify only menu bar icon is shown, no Dock icon. Check both system appearances and menu bar scale. Switch repeatedly between normal sleep, keep awake and keep display awake; check that the cup, saucer and adjacent menu bar items do not move. Verify paused state by unplugging AC during an AC-only session. Check the closed-lid icon on an authorized signed build only. All five icons use a fixed 22 × 20-point canvas, a 30-point status item and detached markers.
 - With no active session, `pmset -g assertions` should not list Wakelane assertions. Other apps may still prevent sleep.
 - Keep awake: check the Wakelane system assertion appears; display can still sleep. Keep display awake: confirm both Wakelane assertion types exist. Stop: confirm both are gone. Use `pmset -g assertions` again after 20 seconds to check renewal.
 - Set 15-minute duration, confirm countdown and removal at expiry. Change duration for next session without altering current session. Verify unlimited mode can be ended manually.

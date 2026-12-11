@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — menu bar alignment
+
+- Fixed cup and saucer geometry and position in all five states.
+- Detached steam for inactive and awake states, with aligned display, bolt and pause markers.
+- Fixed 30-point status item width; consistent 22 × 20-point template assets at 1x and 2x.
+- No power-engine, helper or installer changes.
+
 ## 0.2.0 — experimental preview
 
 - Distinct display and closed-lid icon mapping.
