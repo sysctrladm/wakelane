@@ -1,6 +1,12 @@
 # Changelog
 
 
+## 0.3.2 — Menu bar sizing
+
+- Uniformly scale all four cup icons to 16-point nominal visible height (80% of original v0.3.0 dimensions).
+- Reduce fixed status item width from 31 to 28 points; preserve cup geometry and relative stroke weights.
+- Application icon, power engine, legacy migration, DMG and CI workflow unchanged.
+
 ## 0.3.1 — Menu bar sizing
 
 - Uniformly scale all four cup icons to 18-point nominal visible height (90% of the previous dimensions).
