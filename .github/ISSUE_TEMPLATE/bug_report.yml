@@ -29,7 +29,7 @@ body:
         - Normal sleep
         - Keep awake
         - Keep display awake
-        - Waiting for power / AC-only
+        - Paused / Pause when unplugged
         - Battery or thermal protection
         - Menu bar icon or interface
         - Launch at login

@@ -38,7 +38,7 @@ Built with Swift, AppKit and native IOKit power assertions, without bundling a w
 | --- | --- |
 | **Sleep management** | Prevent system idle sleep, keep both the system and display awake, or return to normal macOS sleep. |
 | **Session timers** | 15 or 30 minutes, 1, 2 or 4 hours, or unlimited. |
-| **Power awareness** | Optional AC-only operation pauses an eligible session on battery and resumes it when external power returns. |
+| **Power awareness** | Optional **Pause when unplugged** pauses an eligible session on battery and resumes it when external power returns. |
 | **Safety** | Configurable low-battery cutoff and automatic protection against serious or critical thermal pressure and unavailable required safety data. |
 | **Appearance** | Four monochrome coffee cup states with consistent 16-point nominal artwork, resolution-independent vector drawing and native menu bar integration. |
 | **Convenience** | Optional launch at login, saved preferences, session status and local power diagnostics. |
@@ -71,9 +71,9 @@ Click the cup in the menu bar, set **Duration for next session**, and select an 
 | Empty outline | Normal sleep | macOS manages sleep normally. |
 | Half-full | Keep awake | Prevent system idle sleep; the display may sleep. |
 | Full | Keep display awake | Prevent system and display idle sleep. |
-| Pause bars | Waiting for power | An eligible AC-only session is paused on battery. |
+| Pause bars | Paused | Waiting for external power when **Pause when unplugged** is enabled. |
 
-Use **Normal sleep** or **End session** to stop. Changing the duration applies to the next session. Paused sessions retain their original deadline, and unlimited sessions still respect battery and thermal protections.
+Use **Normal sleep** or **End session** to stop. Changing the duration applies to the next session. **Pause when unplugged** is off by default. When enabled, an eligible session releases its sleep assertions on battery and resumes on external power if it is still running. The paused cup appears and the countdown continues. Paused and unlimited sessions still respect battery and thermal protections.
 
 ## Security & privacy
 
@@ -100,7 +100,7 @@ If you authorized the experimental privileged helper in a 0.2.x build, complete 
 - The distributed package targets Apple Silicon; an Intel DMG is not provided for this release.
 - Closed-lid sleep prevention is not supported. Wakelane does not change standard macOS clamshell behavior.
 - The current session ends on system sleep or application quit. It does not automatically restart after wake or relaunch.
-- AC-only pauses preserve the original deadline. A session that expires or fails a safety check will not resume automatically.
+- **Pause when unplugged** preserves the original deadline. A session that expires, ends on system sleep, or fails a safety check will not resume automatically.
 - Updates are downloaded manually from GitHub Releases. Public builds are not Apple-notarized.
 
 </details>

@@ -11,6 +11,46 @@ final class SessionTests: XCTestCase {
     func testExpiryBoundary() { XCTAssertEqual(evaluate(ac, now: 159.99), .active); XCTAssertEqual(evaluate(ac, now: 160), .stop(.expired)) }
     func testBatteryBoundary() { XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 20, thermal: .nominal)), .stop(.lowBattery)); XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 21, thermal: .nominal)), .active) }
     func testACOnlyPausesAndResumes() { XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 80, thermal: .nominal), acOnly: true), .waitingForPower); XCTAssertEqual(evaluate(ac, acOnly: true), .active) }
+    func testUnplugAndReconnectIconTransitionsForBothModes() {
+        let battery = Environment(power: .battery, batteryPercent: 80, thermal: .nominal)
+        for mode in WakeMode.allCases {
+            let session = Session(mode: mode, now: 100, duration: 60)
+            let policy = SafetyPolicy(acOnly: true)
+            let activeIcon: MenuBarIcon = mode == .system ? .active : .display
+            for (environment, time, expectedDecision, expectedIcon) in [
+                (ac, 101.0, Decision.active, activeIcon),
+                (battery, 110.0, Decision.waitingForPower, MenuBarIcon.paused),
+                (ac, 120.0, Decision.active, activeIcon),
+                (battery, 130.0, Decision.waitingForPower, MenuBarIcon.paused),
+                (ac, 160.0, Decision.stop(.expired), MenuBarIcon.inactive)
+            ] {
+                let decision = SafetyEngine.evaluate(session: session, environment: environment, policy: policy, now: time)
+                XCTAssertEqual(decision, expectedDecision)
+                XCTAssertEqual(MenuBarIcon.resolve(mode: mode, decision: decision), expectedIcon)
+            }
+            XCTAssertEqual(session.deadline, 160)
+        }
+    }
+    func testPausePreferenceToggleWhileOnBattery() {
+        let battery = Environment(power: .battery, batteryPercent: 80, thermal: .nominal)
+        XCTAssertFalse(SafetyPolicy().acOnly)
+        for mode in WakeMode.allCases {
+            let session = Session(mode: mode, now: 100, duration: nil)
+            var policy = SafetyPolicy()
+            let activeIcon: MenuBarIcon = mode == .system ? .active : .display
+            for (enabled, expectedDecision, expectedIcon) in [
+                (false, Decision.active, activeIcon),
+                (true, Decision.waitingForPower, MenuBarIcon.paused),
+                (false, Decision.active, activeIcon)
+            ] {
+                policy.acOnly = enabled
+                let decision = SafetyEngine.evaluate(session: session, environment: battery, policy: policy, now: 110)
+                XCTAssertEqual(decision, expectedDecision)
+                XCTAssertEqual(MenuBarIcon.resolve(mode: mode, decision: decision), expectedIcon)
+            }
+            XCTAssertNil(session.deadline)
+        }
+    }
     func testPauseDoesNotExtendSession() { XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 80, thermal: .nominal), acOnly: true, now: 160), .stop(.expired)) }
     func testThermalOverridesACOnly() { for t in [ThermalLevel.serious, .critical] { XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 80, thermal: t), acOnly: true), .stop(.thermal)) } }
     func testLowBatteryOverridesPause() { XCTAssertEqual(evaluate(.init(power: .battery, batteryPercent: 10, thermal: .nominal), acOnly: true), .stop(.lowBattery)) }

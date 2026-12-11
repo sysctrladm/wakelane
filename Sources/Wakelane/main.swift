@@ -89,16 +89,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             currentIcon = icon
         }
         let title: String
-        if decision == .waitingForPower { title = "Waiting for power" }
+        if decision == .waitingForPower { title = "Paused" }
         else if let session, decision == .active { title = session.mode.title }
         else { title = "Normal sleep" }
-        let detail: String
+        let countdown: String
         if let session {
             if let remaining = session.remaining(at: now) {
                 let seconds = Int(ceil(remaining))
-                detail = String(format: "%02d:%02d:%02d remaining", seconds / 3600, seconds / 60 % 60, seconds % 60)
-            } else { detail = "Until manually stopped" }
-        } else { detail = lastMessage }
+                countdown = String(format: "%02d:%02d:%02d remaining", seconds / 3600, seconds / 60 % 60, seconds % 60)
+            } else { countdown = "Until manually stopped" }
+        } else { countdown = lastMessage }
+        let detail = decision == .waitingForPower
+            ? "Waiting for external power · \(countdown)" : countdown
         status.button?.toolTip = "Wakelane — \(title) · \(detail)"
         status.button?.setAccessibilityLabel("Wakelane, \(title)")
         headline?.title = "Wakelane · \(title)"
@@ -131,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             durations.addItem(item(label, #selector(changeDuration(_:)), tag: minutes, checked: minutes == durationMinutes))
         }
         let durationItem = item("Duration for next session"); durationItem.submenu = durations; durationItem.isEnabled = true; menu.addItem(durationItem)
-        menu.addItem(item("Only while connected to power", #selector(toggleAC), checked: policy.acOnly))
+        menu.addItem(item("Pause when unplugged", #selector(togglePauseWhenUnplugged), checked: policy.acOnly))
         let batteryMenu = NSMenu(); batteryMenu.autoenablesItems = false
         for value in [10, 15, 20, 25, 30, 40, 50] { batteryMenu.addItem(item("\(value)%", #selector(changeBattery(_:)), tag: value, checked: value == policy.minimumBattery)) }
         let batteryItem = item("Stop on battery at \(policy.minimumBattery)%"); batteryItem.submenu = batteryMenu; batteryItem.isEnabled = true; menu.addItem(batteryItem)
@@ -152,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func startDisplay() { start(.display) }
     @objc private func end() { stopSession(message: "Normal macOS sleep"); rebuildMenu() }
     @objc private func changeDuration(_ sender: NSMenuItem) { durationMinutes = sender.tag; defaults.set(durationMinutes, forKey: "duration"); rebuildMenu() }
-    @objc private func toggleAC() { policy.acOnly.toggle(); defaults.set(policy.acOnly, forKey: "acOnly"); tick(); rebuildMenu() }
+    @objc private func togglePauseWhenUnplugged() { policy.acOnly.toggle(); defaults.set(policy.acOnly, forKey: "acOnly"); tick(); rebuildMenu() }
     @objc private func changeBattery(_ sender: NSMenuItem) { policy.minimumBattery = sender.tag; defaults.set(sender.tag, forKey: "batteryLimit"); tick(); rebuildMenu() }
     @objc private func toggleLogin() {
         do {
@@ -165,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu()
     }
     @objc private func copyDiagnostics() {
-        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)"]
+        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "Pause when unplugged: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
     @objc private func about() {
