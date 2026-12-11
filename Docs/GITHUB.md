@@ -3,7 +3,7 @@
 Use existing Git to push source. GitHub Actions performs all builds and tests. No local development toolchain installation required.
 
 1. Commit and push source to `main`, then open the repository's Actions tab.
-2. A successful `Build Wakelane DMG` run produces one direct `.dmg` artifact (for example `Wakelane-0.3.2-arm64.dmg`). Open the run summary and download it directly; no ZIP extraction is needed.
+2. A successful `Build Wakelane DMG` run produces one direct `.dmg` artifact (for example `Wakelane-0.3.3-arm64.dmg`). Open the run summary and download it directly; no ZIP extraction is needed.
 3. Successful `main` builds automatically publish an unpublished application version as a stable release. The workflow creates the version tag if needed. An existing version tag must match the application and packaging source; an already published stable DMG is never overwritten. Tag-triggered builds and manual runs on `main` are also supported. Pull requests never publish.
 4. Check the release job, then the Releases page. GitHub adds source archives automatically; the only uploaded release asset is the DMG, with the MIT notice inside the app bundle.
 5. Existing 0.2.x users who authorized the helper must complete [migration](MIGRATION.md) before installing the new app. Fresh installs skip that step.

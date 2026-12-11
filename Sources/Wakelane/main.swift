@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit.ps
 import ServiceManagement
 import WakelaneCore
 import WakelaneMac
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lastMessage = "Normal macOS sleep"
     private var environment = Environment(power: .unknown, batteryPercent: nil, thermal: .unknown)
     private var timer: Timer?
+    private var powerSourceNotifications: CFRunLoopSource?
     private var observers: [NSObjectProtocol] = []
     private let status = NSStatusBar.system.statusItem(withLength: 28)
     private let menu = NSMenu()
@@ -38,7 +40,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self; menu.autoenablesItems = false; status.menu = menu
         rebuildMenu(); tick()
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
-        RunLoop.main.add(timer, forMode: .common); self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        self.timer = timer
+        // React to actual power-source changes; keep polling for safety and as a fallback.
+        if let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            // The source is installed only on the main run loop, and invalidated on quit.
+            MainActor.assumeIsolated {
+                Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue().tick()
+            }
+        }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue() {
+            powerSourceNotifications = source
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, RunLoop.Mode.eventTracking.rawValue as CFString)
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             // Explicit OS sleep wins. Never resume a session automatically after sleep.
@@ -47,24 +63,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() })
     }
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate(); power.release()
+        timer?.invalidate()
+        if let source = powerSourceNotifications { CFRunLoopSourceInvalidate(source) }
+        powerSourceNotifications = nil
+        power.release()
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
     }
     private func tick() {
         environment = readEnvironment()
         if let session {
             let time = now
-            decision = SafetyEngine.evaluate(session: session, environment: environment, policy: policy, now: time)
-            switch decision {
-            case .active:
-                do { try power.maintain(mode: session.mode, now: time, remaining: session.remaining(at: time)) }
-                catch { stopSession(message: error.localizedDescription); return }
-            case .waitingForPower:
-                power.release()
-            case .stop(let reason):
+            let next = SafetyEngine.evaluate(session: session, environment: environment, policy: policy, now: time)
+            do { try power.apply(next, session: session, now: time) }
+            catch { stopSession(message: error.localizedDescription); return }
+            if case .stop(let reason) = next {
                 stopSession(message: reason.rawValue); return
-            case nil: power.release()
             }
+            decision = next
         }
         refreshStatus()
     }
@@ -86,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let icon = MenuBarIcon.resolve(mode: session?.mode, decision: decision).rawValue
         if currentIcon != icon {
             status.button?.image = image(icon) ?? NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: "Wakelane")
+            status.button?.needsDisplay = true
             currentIcon = icon
         }
         let title: String
@@ -119,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
     func menuWillOpen(_ menu: NSMenu) { if menu === self.menu { tick(); rebuildMenu() } }
+    func menuDidClose(_ menu: NSMenu) { if menu === self.menu { tick() } }
     private func rebuildMenu() {
         menu.removeAllItems()
         headline = item("Wakelane"); details = item("")
@@ -133,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             durations.addItem(item(label, #selector(changeDuration(_:)), tag: minutes, checked: minutes == durationMinutes))
         }
         let durationItem = item("Duration for next session"); durationItem.submenu = durations; durationItem.isEnabled = true; menu.addItem(durationItem)
-        menu.addItem(item("Pause when unplugged", #selector(togglePauseWhenUnplugged), checked: policy.acOnly))
+        menu.addItem(item("Pause when unplugged", #selector(togglePauseWhenUnplugged), checked: policy.acOnly, icon: "paused"))
         let batteryMenu = NSMenu(); batteryMenu.autoenablesItems = false
         for value in [10, 15, 20, 25, 30, 40, 50] { batteryMenu.addItem(item("\(value)%", #selector(changeBattery(_:)), tag: value, checked: value == policy.minimumBattery)) }
         let batteryItem = item("Stop on battery at \(policy.minimumBattery)%"); batteryItem.submenu = batteryMenu; batteryItem.isEnabled = true; menu.addItem(batteryItem)

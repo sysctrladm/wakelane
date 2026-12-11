@@ -2,6 +2,14 @@
 
 All notable changes to Wakelane are documented here. Older entries describe historical development builds and their verification status at the time. For new installations, use the latest Wakelane release.
 
+## 0.3.3 — Power-state and menu refinements
+
+- Clarify the power preference as “Pause when unplugged” and display the paused cup beside it.
+- Refresh the status item on native power-source notifications, with the existing two-second polling fallback, including while the menu is open.
+- Use the evaluated session decision for assertion release and resumption; preserve the original session deadline and battery and thermal protections.
+- Extend regression and native smoke tests for both awake modes and simulated unplug/reconnect transitions.
+- Retain the approved 16-point cup icons, stable pinned build dependencies, strict DMG verification and automatic stable release publishing.
+
 ## 0.3.2 — First public release
 
 - Public release documentation and MIT license added; the application and its version remain unchanged.

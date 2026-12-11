@@ -4,8 +4,8 @@
 
 | Version | Security support |
 | --- | --- |
-| 0.3.2 (current release) | Reports welcome |
-| 0.3.0–0.3.1 | Upgrade to 0.3.2 |
+| 0.3.3 (current release) | Reports welcome |
+| 0.3.0–0.3.2 | Upgrade to 0.3.3 |
 | 0.2.x and earlier | Legacy development builds; upgrade after any required migration |
 
 This policy does not promise a response or fix within a particular time. Support is provided on a best-effort basis.

@@ -82,12 +82,47 @@ func testPower() throws {
     if let battery = environment.batteryPercent { try require((0...100).contains(battery), "Invalid battery reading") }
 }
 
+// Simulate charger transitions with real process-owned IOKit assertions.
+// A hosted runner cannot physically unplug a MacBook; sensor reads are tested separately.
+func testPauseTransitions() throws {
+    let assertions = PowerAssertions()
+    defer { assertions.release() }
+    let ac = Environment(power: .ac, batteryPercent: 80, thermal: .nominal)
+    let battery = Environment(power: .battery, batteryPercent: 80, thermal: .nominal)
+    let policy = SafetyPolicy(acOnly: true)
+    for mode in WakeMode.allCases {
+        let start = ProcessInfo.processInfo.systemUptime
+        let session = Session(mode: mode, now: start, duration: 60)
+        let activeIcon: MenuBarIcon = mode == .system ? .active : .display
+        let activeTypes = mode == .system ? ["PreventUserIdleSystemSleep"]
+            : ["PreventUserIdleSystemSleep", "PreventUserIdleDisplaySleep"]
+        let transitions: [(Environment, TimeInterval, Decision, MenuBarIcon, [String])] = [
+            (ac, 0, .active, activeIcon, activeTypes),
+            (battery, 1, .waitingForPower, .paused, []),
+            (ac, 2, .active, activeIcon, activeTypes),
+            (battery, 3, .waitingForPower, .paused, []),
+            (ac, 60, .stop(.expired), .inactive, [])
+        ]
+        for (environment, offset, expectedDecision, expectedIcon, expectedTypes) in transitions {
+            let time = start + offset
+            let decision = SafetyEngine.evaluate(session: session, environment: environment, policy: policy, now: time)
+            try require(decision == expectedDecision, "\(mode): unexpected pause decision at \(offset)")
+            try assertions.apply(decision, session: session, now: time)
+            try expectAssertions(expectedTypes)
+            try require(MenuBarIcon.resolve(mode: mode, decision: decision) == expectedIcon,
+                        "\(mode): unexpected icon at \(offset)")
+        }
+    }
+}
+
 do {
     _ = NSApplication.shared
     try testIcons()
     print("PASS: native cup rendering, template flag and approved dimensions")
     try testPower()
     print("PASS: native system/display assertions, release and environment read")
+    try testPauseTransitions()
+    print("PASS: simulated charger transitions with native assertion release/resume and icon mapping")
 } catch {
     fputs("Native smoke test failed: \(error)\n", stderr)
     exit(1)

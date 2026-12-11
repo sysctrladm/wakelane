@@ -16,6 +16,15 @@ final class PowerAssertions {
     private var currentMode: WakeMode?
     private var leaseEnd: TimeInterval = -.infinity
     private let leaseSeconds: TimeInterval = 15
+    // Apply the same evaluated decision used by the status icon.
+    func apply(_ decision: Decision, session: Session, now: TimeInterval) throws {
+        switch decision {
+        case .active:
+            try maintain(mode: session.mode, now: now, remaining: session.remaining(at: now))
+        case .waitingForPower, .stop:
+            release()
+        }
+    }
     func maintain(mode: WakeMode, now: TimeInterval, remaining: TimeInterval?) throws {
         let timeout = min(leaseSeconds, remaining ?? leaseSeconds)
         guard timeout > 0 else { release(); return }
