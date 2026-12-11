@@ -111,7 +111,7 @@ jobs:
 
           if [[ -z "$release_json" ]]; then
             gh release create "$tag" "$dmg" LICENSE --verify-tag --latest \
-              --title "Wakelane $tag — Native Edition" \
+              --title "Wakelane $tag" \
               --notes 'Native macOS menu bar utility. macOS 13+ · Apple Silicon. Ad-hoc signed, not Apple-notarized. See the README for installation and legacy migration; MIT license notice attached.'
           else
             # Recover incomplete releases without clobbering any existing asset.

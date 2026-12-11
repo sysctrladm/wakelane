@@ -1,6 +1,6 @@
 # Migrate from Wakelane 0.2.x to 0.3.0
 
-Fresh installs can skip this page. Existing users who authorized the closed-lid helper must complete this one-time migration **before replacing the old app**. The Native Edition DMG contains no privileged helper, no XPC service and no migration executable.
+Fresh installs can skip this page. Existing users who authorized the closed-lid helper must complete this one-time migration **before replacing the old app**. The Wakelane 0.3.x DMG contains no privileged helper, no XPC service and no migration executable.
 
 1. In the old app, select Normal sleep, then quit Wakelane completely. Keep the lid open. Do not start another session.
 2. In your updated source checkout, run `bash Scripts/migrate-legacy-helper.sh`. Read the confirmation and approve the one-time administrator prompt. It uses only macOS built-in tools; no development tools are needed. Do not run it on GitHub Actions.

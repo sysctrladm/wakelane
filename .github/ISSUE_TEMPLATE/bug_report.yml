@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with Wakelane Native Edition.
+description: Report a reproducible problem with Wakelane.
 title: "[Bug]: "
 body:
   - type: markdown

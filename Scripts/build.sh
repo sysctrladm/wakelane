@@ -22,7 +22,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$STAGE/AppIcon.iconset" -o "$BUNDLE/Contents/Resources/AppIcon.icns"
 plutil -lint "$BUNDLE/Contents/Info.plist"
-# No privileged code or custom signing credentials in Native Edition.
+# No privileged code or custom signing credentials in current Wakelane builds.
 codesign --force --sign - "$BUNDLE"
 codesign --verify --strict --verbose=2 "$BUNDLE"
 [[ ! -e "$BUNDLE/Contents/MacOS/WakelaneHelper" ]]

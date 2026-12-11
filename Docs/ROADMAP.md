@@ -1,6 +1,6 @@
 # Roadmap
 
-## v0.3.0 — Native Edition
+## v0.3.0 — Simplified sleep management
 
 Approved cup-only visual system, ordinary idle-sleep assertions, safe legacy helper migration, simplified ad-hoc signing and direct DMG delivery. Closed-lid override permanently removed from the current plan. Establish stable hardware behavior before adding features.
 

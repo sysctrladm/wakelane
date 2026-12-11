@@ -1,4 +1,4 @@
-# Native Edition validation
+# Wakelane validation
 
 GitHub Actions runs `swift test`, compiles and packages the macOS app and verifies its ad-hoc signature and disk image. Local Linux tests cover the portable session and safety engine, not AppKit or hardware behavior.
 

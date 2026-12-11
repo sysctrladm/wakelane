@@ -4,7 +4,7 @@
 
 | Version | Security support |
 | --- | --- |
-| 0.3.2 (current Native Edition) | Reports welcome |
+| 0.3.2 (current release) | Reports welcome |
 | 0.3.0–0.3.1 | Upgrade to 0.3.2 |
 | 0.2.x and earlier | Legacy development builds; upgrade after any required migration |
 
@@ -22,6 +22,6 @@ Please allow reasonable time for investigation and coordinated disclosure. Avoid
 
 ## Security model
 
-Native Edition uses process-owned IOKit idle-sleep assertions, not a system-wide lid override. No root helper, XPC service or custom signing credentials are required for normal operation. The legacy migration script is a separately invoked, one-time administrative operation; see [Docs/MIGRATION.md](Docs/MIGRATION.md).
+Wakelane uses process-owned IOKit idle-sleep assertions, not a system-wide lid override. No root helper, XPC service or custom signing credentials are required for normal operation. The legacy migration script is a separately invoked, one-time administrative operation; see [Docs/MIGRATION.md](Docs/MIGRATION.md).
 
 Official DMGs are distributed through [GitHub Releases](https://github.com/sysctrladm/wakelane/releases). The application is ad-hoc signed and not Apple-notarized. Ad-hoc signing does not establish a verified developer identity. Do not disable Gatekeeper, SIP or other system-wide security protections to install it.

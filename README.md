@@ -30,7 +30,7 @@
 
 Wakelane brings simple sleep management into your Mac's menu bar. Keep an idle Mac awake during downloads, presentations or long-running tasks, keep the display on when needed, and return to normal macOS sleep with a single menu selection.
 
-Built with Swift, AppKit and native IOKit power assertions, without bundling a web runtime or requiring a privileged background helper. The Native Edition works locally and does not collect telemetry.
+Built with Swift, AppKit and native IOKit power assertions, without bundling a web runtime or requiring a privileged background helper. Wakelane works locally and does not collect telemetry.
 
 ## Features
 
@@ -88,7 +88,7 @@ Use **Normal sleep** or **End session** to stop. Changing the duration applies t
 <details>
 <summary><strong>Upgrades and legacy helper migration</strong></summary>
 
-For Native Edition (0.3.x), quit the old application and replace it in Applications. Check your launch-at-login setting after upgrading.
+For Wakelane 0.3.x, quit the old application and replace it in Applications. Check your launch-at-login setting after upgrading.
 
 If you authorized the experimental privileged helper in a 0.2.x build, complete the [one-time migration](Docs/MIGRATION.md) before replacing the old application. Use the migration script from the source checkout or matching source archive; the new DMG does not contain it. Do not re-enable a disabled historical Wakelane helper entry. Fresh installs require no migration.
 

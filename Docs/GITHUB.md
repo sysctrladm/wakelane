@@ -7,4 +7,4 @@ Use existing Git to push source. GitHub Actions performs all builds and tests. N
 3. For an optional GitHub prerelease, tag the verified commit with `git tag -a v0.3.2 -m "Wakelane v0.3.2 preview"` and `git push origin v0.3.2`. The tag workflow creates a prerelease with the single DMG asset. GitHub also automatically shows source archives; these are not app installers.
 4. Existing 0.2.x users who authorized the helper must complete [migration](MIGRATION.md) before installing the new app. Fresh installs skip that step.
 
-Native Edition builds do not read signing or notarization secrets. The app is ad-hoc signed, not notarized. Keep legacy credentials until migration has been verified; delete only unneeded secrets afterwards.
+Current Wakelane builds do not read signing or notarization secrets. The app is ad-hoc signed, not notarized. Keep legacy credentials until migration has been verified; delete only unneeded secrets afterwards.

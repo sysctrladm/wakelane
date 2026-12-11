@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Wakelane are documented here. Older entries describe historical development builds and their verification status at the time. For new installations, use the current Native Edition.
+All notable changes to Wakelane are documented here. Older entries describe historical development builds and their verification status at the time. For new installations, use the latest Wakelane release.
 
-## 0.3.2 — Native Edition · first public release
+## 0.3.2 — First public release
 
 - Public release documentation and MIT license added; the application and its version remain unchanged.
 - Includes ordinary system and display idle-sleep prevention, timers, AC-only mode, battery and thermal protections, and optional launch at login.
@@ -19,7 +19,7 @@ All notable changes to Wakelane are documented here. Older entries describe hist
 - Reduce fixed status item width from 34 to 31 points; retain cup geometry, internal indicators and relative stroke weights.
 - Application icon, power engine, legacy migration, DMG and CI workflow unchanged.
 
-## 0.3.0 — Native Edition
+## 0.3.0 — Simplified sleep management
 
 - Remove closed-lid mode, bundled root daemon, XPC and certificate signing requirements.
 - Add one-time, explicitly authorized legacy migration script; verify daemon unloading and restore only a journal-owned sleep override. Historical background item metadata may remain disabled.
