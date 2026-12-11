@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
     private func refreshStatus() {
-        let icon = decision == .waitingForPower ? "paused" : (decision == .active ? "active" : "inactive")
+        let icon = MenuBarIcon.resolve(mode: session?.mode, decision: decision).rawValue
         if currentIcon != icon {
             status.button?.image = image(icon) ?? NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: "Wakelane")
             currentIcon = icon
@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(headline!); menu.addItem(details!); menu.addItem(.separator())
         menu.addItem(item("Normal sleep", #selector(end), tag: 100, icon: "inactive"))
         menu.addItem(item("Keep awake", #selector(startSystem), tag: 101, icon: "active"))
-        menu.addItem(item("Keep display awake", #selector(startDisplay), tag: 102, icon: "active"))
+        menu.addItem(item("Keep display awake", #selector(startDisplay), tag: 102, icon: "display"))
         menu.addItem(item("Closed-lid mode — not available yet", nil, icon: "closed-lid"))
         menu.addItem(.separator())
         let durations = NSMenu(); durations.autoenablesItems = false
@@ -175,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid override: not implemented"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.1.1", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. No root privileges or persistent power-setting changes. Closing the lid can still put your Mac to sleep. This is a developer preview.") }
+    @objc private func about() { showAlert("Wakelane 0.1.2", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. No root privileges or persistent power-setting changes. Closing the lid can still put your Mac to sleep. This is a developer preview.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

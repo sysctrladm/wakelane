@@ -19,3 +19,20 @@ final class SessionTests: XCTestCase {
     func testDurationAndUnlimited() { XCTAssertEqual(session.remaining(at: 120), 40); XCTAssertEqual(session.remaining(at: 170), 0); let unlimited = Session(mode: .display, now: 0, duration: nil); XCTAssertNil(unlimited.remaining(at: 9999)); XCTAssertEqual(SafetyEngine.evaluate(session: unlimited, environment: ac, policy: .init(), now: 9999), .active) }
     func testCutoffClamped() { XCTAssertEqual(SafetyPolicy(minimumBattery: -1).minimumBattery, 10); XCTAssertEqual(SafetyPolicy(minimumBattery: 99).minimumBattery, 50) }
 }
+
+final class MenuBarIconTests: XCTestCase {
+    func testActiveModesHaveDistinctIcons() {
+        XCTAssertEqual(MenuBarIcon.resolve(mode: .system, decision: .active), .active)
+        XCTAssertEqual(MenuBarIcon.resolve(mode: .display, decision: .active), .display)
+    }
+    func testPausedModesSharePausedIcon() {
+        for mode in WakeMode.allCases {
+            XCTAssertEqual(MenuBarIcon.resolve(mode: mode, decision: .waitingForPower), .paused)
+        }
+    }
+    func testInactiveAndStoppedModes() {
+        XCTAssertEqual(MenuBarIcon.resolve(mode: nil, decision: nil), .inactive)
+        XCTAssertEqual(MenuBarIcon.resolve(mode: .display, decision: .stop(.expired)), .inactive)
+        XCTAssertEqual(MenuBarIcon.resolve(mode: .system, decision: nil), .inactive)
+    }
+}

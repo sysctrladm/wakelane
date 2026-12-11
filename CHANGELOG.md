@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — distinct display-awake icon
+
+- Add detached display marker and Retina assets.
+- Select distinct system and display mode icons in the status bar and menu.
+- Test icon mapping for active, paused and stopped sessions.
+
 ## 0.1.1 — menu bar icon refinement
 
 - Larger, vertically centered cups in unmarked states, consistent stroke weight and detached lightning/pause markers.

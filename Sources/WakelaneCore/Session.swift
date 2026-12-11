@@ -59,3 +59,17 @@ public enum SafetyEngine {
         return .active
     }
 }
+
+/// The same icon mapping is used for the status item across session transitions.
+public enum MenuBarIcon: String, Sendable {
+    case inactive, active, display, paused
+
+    public static func resolve(mode: WakeMode?, decision: Decision?) -> Self {
+        guard let mode else { return .inactive }
+        switch decision {
+        case .active: return mode == .display ? .display : .active
+        case .waitingForPower: return .paused
+        default: return .inactive
+        }
+    }
+}

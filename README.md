@@ -2,7 +2,7 @@
 <h1 align="center">Wakelane</h1>
 <p align="center">Stay awake. Stay productive.</p>
 
-Native macOS menu bar power utility. **v0.1.1 — developer preview**.
+Native macOS menu bar power utility. **v0.1.2 — developer preview**.
 No dependencies, accounts, telemetry, privileged commands or persistent power-setting changes.
 
 ## Features
@@ -32,7 +32,8 @@ After opening the app, select **Keep awake**, then run `pmset -g assertions` in 
 | Icon | State |
 | --- | --- |
 | <img src="Resources/MenuBar/inactive.png" width="20" alt="outline cup"> | Normal sleep |
-| <img src="Resources/MenuBar/active.png" width="20" alt="filled cup"> | Keep awake / keep display awake |
+| <img src="Resources/MenuBar/active.png" width="20" alt="filled cup"> | Keep awake |
+| <img src="Resources/MenuBar/display.png" width="20" alt="filled cup with detached display"> | Keep display awake |
 | <img src="Resources/MenuBar/closed-lid.png" width="20" alt="filled cup and detached bolt"> | Closed-lid mode (reserved for future release) |
 | <img src="Resources/MenuBar/paused.png" width="20" alt="outline cup and pause bars"> | Waiting for power |
 
