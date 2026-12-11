@@ -1,5 +1,15 @@
 # Changelog
 
+
+## 0.3.0 — Native Edition
+
+- Remove closed-lid mode, bundled root daemon, XPC and certificate signing requirements.
+- Add one-time, explicitly authorized legacy migration script; verify daemon unloading and restore only a journal-owned sleep override. Historical background item metadata may remain disabled.
+- Four liquid-level cup states with identical vector geometry, 20-point nominal visible height and a fixed 34-point status item.
+- Replace Coffee + Energy branding with monochrome outline cup, including app and DMG volume icon.
+- Preserve ordinary idle-sleep assertions, safety policy, timers, login items, Mailane-style installer and direct DMG delivery.
+- Native macOS build and hardware verification pending.
+
 ## 0.2.5 — Closed-lid diagnostics and visual corrections
 
 - Surface startup/helper failures with copyable diagnostics, registration and restoration status. Prevent stale assertions after immediate activation rejection; use per-request IDs for asynchronous callbacks.

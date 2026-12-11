@@ -24,7 +24,11 @@ final class MenuBarIconTests: XCTestCase {
     func testActiveModesHaveDistinctIcons() {
         XCTAssertEqual(MenuBarIcon.resolve(mode: .system, decision: .active), .active)
         XCTAssertEqual(MenuBarIcon.resolve(mode: .display, decision: .active), .display)
-        XCTAssertEqual(MenuBarIcon.resolve(mode: .closedLid, decision: .active), .closedLid)
+    }
+    func testOnlyOrdinaryModesExist() {
+        XCTAssertEqual(WakeMode.allCases, [.system, .display])
+        XCTAssertNil(WakeMode(rawValue: "closedLid"))
+        XCTAssertNil(MenuBarIcon(rawValue: "closed-lid"))
     }
     func testPausedModesSharePausedIcon() {
         for mode in WakeMode.allCases {

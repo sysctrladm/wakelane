@@ -2,18 +2,22 @@
 <h1 align="center">Wakelane</h1>
 <p align="center">Stay awake. Stay productive.</p>
 
-Native macOS menu bar utility. **v0.2.5 experimental developer preview**.
+Native macOS menu bar utility. **v0.3.0 Native Edition — developer preview**.
 
-- Ordinary system/display sleep prevention, timers, battery/thermal limits, AC-only mode, launch at login and diagnostics.
-- Five monochrome states: normal, system awake, display awake, closed lid and paused.
-- Experimental closed-lid helper: requires certificate-signed app and helper (self-signed or Developer ID), authorization in macOS, and physical MacBook validation. Ad-hoc builds cannot enable this feature.
-- The helper has bounded XPC leases, independent safety polling, root-owned recovery journal and restart recovery. It refuses to enable an existing sleep override. It caps sessions at four hours (two hours if Unlimited selected); AC-only closed-lid sessions end on disconnection. Never use a running closed Mac in a bag. Screen locking is manual (Control–Command–Q); automatic display sleep on lid closure is best effort. No guarantees of uninterrupted work or recovery if the helper is removed or system commands fail.
+- Ordinary system/display idle-sleep prevention using process-owned IOKit assertions.
+- Session timers, AC-only mode, battery and thermal safety, launch at login and diagnostics.
+- Four monochrome liquid-level cup states, drawn as native vector template images: empty, half-full, full and paused.
+- No closed-lid override, root helper, XPC service or custom signing credentials. Normal macOS lid behavior is unchanged.
+
+## Upgrade from 0.2.x
+
+If you authorized the old helper, **complete the [one-time migration](Docs/MIGRATION.md) before replacing the old app**. It uses the existing Mac's built-in tools to verify sleep restoration and disable/unload the legacy daemon. Fresh installs can skip migration.
 
 ## GitHub build and direct DMG download
 
-GitHub Actions runs tests and compiles both targets on macOS, styles the Mailane-inspired drag-to-Applications installer and uploads the DMG directly, without a ZIP wrapper. Download it from the Actions run summary without tagging. A `v0.2.5` tag creates a GitHub prerelease with a direct DMG asset after a successful build. No local Xcode, Homebrew, Swift or GitHub CLI needed. The GitHub runner installs its own pinned dmgbuild package.
+GitHub Actions runs tests and compiles the app on macOS, styles the Mailane-inspired drag-to-Applications installer and uploads one direct DMG, without a ZIP wrapper. Download it from the Actions run summary without tagging. A `v0.3.0` tag creates a GitHub prerelease with a direct DMG asset after a successful build. No local Xcode, Homebrew, Swift or GitHub CLI needed. The GitHub runner installs its own pinned dmgbuild package.
 
-Follow [free signing setup](Docs/FREE-SIGNING.md) to create a stable no-cost project signing certificate. Without signing secrets, main builds are ad-hoc signed, non-notarized, ordinary modes only; tagged releases require certificate signing. See [closed-lid and signing notes](Docs/CLOSED-LID.md) before enabling the helper. [Manual tests](Docs/TESTING.md) must be completed before reliance on this feature. Do not remove the app or disable the helper while closed-lid mode is active.
+The app is ad-hoc signed, with an unsigned DMG container; it is not Apple-notarized. macOS may require individual approval for software you trust. No paid developer membership or signing secrets are needed. See [manual tests](Docs/TESTING.md) and [GitHub guide](Docs/GITHUB.md).
 
 ## Credits and licensing
 

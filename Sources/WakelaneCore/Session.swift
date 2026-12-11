@@ -1,9 +1,9 @@
 import Foundation
 
 public enum WakeMode: String, CaseIterable, Sendable {
-    case system, display, closedLid
+    case system, display
     public var title: String {
-        switch self { case .system: return "Keep awake"; case .display: return "Keep display awake"; case .closedLid: return "Closed-lid mode" }
+        switch self { case .system: return "Keep awake"; case .display: return "Keep display awake" }
     }
 }
 public enum PowerSource: String, Sendable { case ac, battery, unknown }
@@ -65,28 +65,13 @@ public enum SafetyEngine {
 /// The same icon mapping is used for the status item across session transitions.
 public enum MenuBarIcon: String, Sendable {
     case inactive, active, display, paused
-    case closedLid = "closed-lid"
 
     public static func resolve(mode: WakeMode?, decision: Decision?) -> Self {
         guard let mode else { return .inactive }
         switch decision {
-        case .active: switch mode { case .system: return .active; case .display: return .display; case .closedLid: return .closedLid }
+        case .active: switch mode { case .system: return .active; case .display: return .display }
         case .waitingForPower: return .paused
         default: return .inactive
-        }
-    }
-}
-
-/// Closed-lid preflight diagnostics; all original helper safety gates remain mandatory.
-public enum ClosedLidPreflight {
-    public static func failure(environment: Environment, policy: SafetyPolicy, lidKnown: Bool) -> String? {
-        guard lidKnown else { return "MacBook lid state unavailable (AppleClamshellState)" }
-        guard let battery = environment.batteryPercent, (0...100).contains(battery) else { return "Battery sensor unavailable" }
-        guard battery > policy.minimumBattery else { return "Battery at or below \(policy.minimumBattery)% safety cutoff" }
-        switch SafetyEngine.evaluate(session: Session(mode: .closedLid, now: 0, duration: nil), environment: environment, policy: policy, now: 0) {
-        case .active: return nil
-        case .waitingForPower: return "AC-only mode requires connected power"
-        case .stop(let reason): return reason.rawValue
         }
     }
 }

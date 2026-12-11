@@ -8,9 +8,7 @@ var targets: [Target] = [
 ]
 #if os(macOS)
 products.append(.executable(name: "Wakelane", targets: ["Wakelane"]))
-products.append(.executable(name: "WakelaneHelper", targets: ["WakelaneHelper"]))
-targets.append(.target(name: "WakelaneMac", dependencies: ["WakelaneCore"], linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("Security")]))
-targets.append(.executableTarget(name: "WakelaneHelper", dependencies: ["WakelaneCore", "WakelaneMac"]))
+targets.append(.target(name: "WakelaneMac", dependencies: ["WakelaneCore"], linkerSettings: [.linkedFramework("IOKit")]))
 targets.append(.executableTarget(name: "Wakelane", dependencies: ["WakelaneCore", "WakelaneMac"], linkerSettings: [
     .linkedFramework("AppKit"), .linkedFramework("IOKit"), .linkedFramework("ServiceManagement")
 ]))
