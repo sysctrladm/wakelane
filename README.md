@@ -1,96 +1,125 @@
 <p align="center">
-  <img src="Resources/Branding/logo-dark.png" width="128" alt="Wakelane outline coffee cup icon">
+  <img src="Resources/Branding/logo-dark.png" alt="Wakelane app icon" width="120">
 </p>
+
 <h1 align="center">Wakelane</h1>
-<p align="center"><strong>Stay awake. Stay productive.</strong></p>
-<p align="center">A lightweight, native macOS menu bar utility to keep your Mac awake when you need it.</p>
+
 <p align="center">
-  <a href="https://github.com/sysctrladm/wakelane/releases/tag/v0.3.2"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-24292f"></a>
-  <img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13%2B-24292f">
-  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-arm64-24292f">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-24292f"></a>
+  <strong>A lightweight, native menu bar utility to keep your Mac awake.</strong><br>
+  Stay awake. Stay productive.
 </p>
-<p align="center"><a href="https://github.com/sysctrladm/wakelane/releases/tag/v0.3.2"><strong>Download Wakelane v0.3.2</strong></a> · <a href="https://github.com/sysctrladm/wakelane/releases">All releases</a> · <a href="CHANGELOG.md">What's new</a></p>
+
+<p align="center">
+  <a href="https://github.com/sysctrladm/wakelane/releases/latest"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-24292f?style=flat-square"></a>
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-24292f?style=flat-square">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/architecture-Apple%20Silicon-24292f?style=flat-square">
+  <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-2e7d65?style=flat-square">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-24292f?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/sysctrladm/wakelane/releases/latest"><strong>Download for macOS</strong></a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/sysctrladm/wakelane/issues">Report an issue</a> ·
+  <a href="https://rootprompt.ir/">RootPrompt</a>
+</p>
+
+---
 
 ## Overview
 
-Wakelane lives in your Mac's menu bar. Keep an idle Mac awake while a download, presentation or long-running task finishes, or keep the display on when you need it. Return to normal macOS sleep with a single menu selection.
+Wakelane brings simple sleep management into your Mac's menu bar. Keep an idle Mac awake during downloads, presentations or long-running tasks, keep the display on when needed, and return to normal macOS sleep with a single menu selection.
 
-The Native Edition is free and open source, written in Swift using AppKit and native IOKit power assertions. It does not override lid closure or require a privileged background helper.
+Built with Swift, AppKit and native IOKit power assertions, without bundling a web runtime or requiring a privileged background helper. The Native Edition works locally and does not collect telemetry.
 
 ## Features
 
-| Feature | Description |
+| | |
 | --- | --- |
-| System idle-sleep prevention | Keep the Mac awake while allowing its display to sleep. |
-| Display idle-sleep prevention | Keep both the system and display awake. |
-| Session timers | 15 or 30 minutes, 1, 2 or 4 hours, or unlimited. |
-| AC-only operation | Pause on battery when enabled; resume on power if the session is still eligible. |
-| Battery protection | Stop on battery at a configurable threshold from 10% to 50% (default 20%). |
-| Thermal protection | End a session at serious or critical thermal pressure, or if required safety data is unavailable. |
-| Native menu bar icons | Empty, half-full, full and paused coffee cups, with consistent 16-point nominal artwork. |
-| Launch at login | Optional macOS login item; launching does not automatically start an awake session. |
-| Local diagnostics | Copy app version, power state, session and safety information when troubleshooting. |
+| **Sleep management** | Prevent system idle sleep, keep both the system and display awake, or return to normal macOS sleep. |
+| **Session timers** | 15 or 30 minutes, 1, 2 or 4 hours, or unlimited. |
+| **Power awareness** | Optional AC-only operation pauses an eligible session on battery and resumes it when external power returns. |
+| **Safety** | Configurable low-battery cutoff and automatic protection against serious or critical thermal pressure and unavailable required safety data. |
+| **Appearance** | Four monochrome coffee cup states with consistent 16-point nominal artwork, resolution-independent vector drawing and native menu bar integration. |
+| **Convenience** | Optional launch at login, saved preferences, session status and local power diagnostics. |
+| **Privacy** | No user account, telemetry, automatic log uploads or privileged helper required for normal operation. |
 
-## Download and install
+## Download & installation
 
-**Requirements:** macOS 13 (Ventura) or later; Apple Silicon (arm64). The distributed DMG is for Apple Silicon; Intel builds are not provided as part of this release.
+| Requirement | Details |
+| --- | --- |
+| System | macOS 13 Ventura or later |
+| Architecture | Apple Silicon (M series, arm64) |
+| Package | Apple Silicon DMG |
+| Additional software | None |
 
-1. Open the [v0.3.2 release](https://github.com/sysctrladm/wakelane/releases/tag/v0.3.2) and download `Wakelane-0.3.2-arm64.dmg` under Assets.
-2. Open the DMG and drag Wakelane into Applications.
-3. Launch Wakelane from Applications. Look for its coffee cup in the menu bar, rather than a Dock icon.
+1. Download `Wakelane-0.3.2-arm64.dmg` from [GitHub Releases](https://github.com/sysctrladm/wakelane/releases).
+2. Open the DMG and drag **Wakelane** into **Applications**, following the installer's on-screen guide.
+3. Launch Wakelane from Applications and look for the coffee cup in the menu bar. Wakelane does not require a Dock icon.
 4. Eject the installer disk image.
 
-The source archives on GitHub are not application installers. No account, subscription, additional runtime or developer toolchain is required to use the installed app.
+No additional software or development tools are required. The source archives are not installers. If no DMG is listed yet, the public release is not available. Prereleases can be found on the [all releases page](https://github.com/sysctrladm/wakelane/releases).
 
-> **macOS security notice:** Wakelane is ad-hoc signed, not Developer ID signed or Apple-notarized. macOS may block the first launch. Only proceed if you trust the official release. Review the warning and, if macOS offers it, use the per-app Open Anyway option in System Settings → Privacy & Security. Do not disable Gatekeeper or remove security protections globally. If your Mac's security policy prevents launching the app, respect that policy.
+> **First launch:** Public builds are ad-hoc signed, not Apple-notarized. macOS may block the first launch. If you trust the official download, use the app-specific **Open Anyway** option in System Settings → Privacy & Security, when offered. Never disable Gatekeeper or bypass a malware warning.
 
 ## How to use
 
-Click the cup in the menu bar. Set **Duration for next session**, then choose the desired mode:
+Click the cup in the menu bar, set **Duration for next session**, and select an operating mode.
 
 | Cup state | Mode | Behavior |
 | --- | --- | --- |
-| Empty outline | Normal sleep | No Wakelane sleep assertion; macOS manages sleep normally. |
+| Empty outline | Normal sleep | macOS manages sleep normally. |
 | Half-full | Keep awake | Prevent system idle sleep; the display may sleep. |
 | Full | Keep display awake | Prevent system and display idle sleep. |
-| Pause bars | Waiting for power | AC-only session paused on battery, if other safety conditions are met. |
+| Pause bars | Waiting for power | An eligible AC-only session is paused on battery. |
 
-Use **Normal sleep** or **End session** to stop. Changing the duration setting applies to the next session. A paused session retains its original deadline. Unlimited sessions still respect battery and thermal safety.
+Use **Normal sleep** or **End session** to stop. Changing the duration applies to the next session. Paused sessions retain their original deadline, and unlimited sessions still respect battery and thermal protections.
 
-Wakelane prevents *idle* sleep, not all forms of sleep. Explicit system sleep and ordinary lid closure remain under macOS control. An OS sleep notification ends the active session; Wakelane does not automatically restart it after wake. Normal macOS clamshell behavior is not modified.
+## Security & privacy
 
-### Upgrading from an older version
+- Wakelane uses process-owned native power assertions instead of changing global sleep settings during normal operation. Assertions are released when the session stops or the application quits.
+- Battery protection ends a session on battery at or below the selected threshold (20% by default; configurable from 10% to 50%). Thermal protection ends a session at serious or critical thermal pressure. Missing required safety data also ends the session.
+- Ordinary lid closure and explicit system sleep remain under macOS control. An OS sleep notification ends the active session; Wakelane does not restart it automatically after wake.
+- Preferences are stored locally using macOS UserDefaults. Diagnostics are copied manually through **Copy diagnostics**. No telemetry, user accounts or automatic log uploads are implemented.
+- Launch at login is optional and does not automatically start an awake session. No administrator privileges or root background service are needed for normal use.
 
-For current Native Edition installs (0.3.x), quit the old app and replace it in Applications. Check your login-item preference after upgrading.
+> **Power and thermal safety:** Wakelane prevents idle sleep, not all forms of sleep. Safety protections do not replace proper ventilation or normal macOS power management.
 
-**If you authorized the privileged helper in a 0.2.x build, complete the [one-time legacy migration](Docs/MIGRATION.md) before replacing the old app.** The new DMG does not contain the old helper or a migration executable. Use the migration script from the source checkout or matching release source archive. Fresh installations do not require this step.
+<details>
+<summary><strong>Upgrades and legacy helper migration</strong></summary>
 
-## Privacy and safety
+For Native Edition (0.3.x), quit the old application and replace it in Applications. Check your launch-at-login setting after upgrading.
 
-The current application works locally. Its preferences are stored using macOS UserDefaults, and its diagnostics are copied to the clipboard only when requested. The app does not implement analytics, telemetry, account sign-in or automatic update checks. Review diagnostic text before sharing it publicly. GitHub handles release downloads and issue reporting separately.
+If you authorized the experimental privileged helper in a 0.2.x build, complete the [one-time migration](Docs/MIGRATION.md) before replacing the old application. Use the migration script from the source checkout or matching source archive; the new DMG does not contain it. Do not re-enable a disabled historical Wakelane helper entry. Fresh installs require no migration.
 
-Power assertions are process-owned and short-lived, and the app releases them when stopping or quitting. Wakelane does not write global sleep settings in normal operation. The separately invoked legacy migration script is the only supported administrative cleanup path for authorized old builds. Safety protections are not a substitute for good ventilation or ordinary macOS power management.
+</details>
 
-## Development and distribution
+<details>
+<summary><strong>Compatibility and current limitations</strong></summary>
 
-- **Language:** Swift; native AppKit, IOKit and ServiceManagement.
-- **Tests:** portable session and safety tests using Swift Package Manager, plus manual macOS verification.
-- **Builds:** GitHub Actions compiles, tests, ad-hoc signs and packages the app in a drag-to-Applications DMG. No custom signing secrets are needed for Native Edition.
-- **Source:** [Sources](Sources), [tests](Tests) and [build scripts](Scripts).
+- The distributed package targets Apple Silicon; an Intel DMG is not provided for this release.
+- Closed-lid sleep prevention is not supported. Wakelane does not change standard macOS clamshell behavior.
+- The current session ends on system sleep or application quit. It does not automatically restart after wake or relaunch.
+- AC-only pauses preserve the original deadline. A session that expires or fails a safety check will not resume automatically.
+- Updates are downloaded manually from GitHub Releases. Public builds are not Apple-notarized.
 
-Read the [contribution guide](CONTRIBUTING.md), [GitHub build and release guide](Docs/GITHUB.md) and [manual validation checklist](Docs/TESTING.md). The [roadmap](Docs/ROADMAP.md) contains proposals, not promised features.
+</details>
 
-## Support and contributions
+## Support
 
-Use [GitHub Issues](https://github.com/sysctrladm/wakelane/issues/new/choose) for reproducible bugs or feature requests. For security concerns, follow the [security policy](SECURITY.md) instead of publishing sensitive details.
+Found a problem? Open a [GitHub issue](https://github.com/sysctrladm/wakelane/issues) with your Wakelane version, macOS version, Mac model or processor, affected mode and steps to reproduce it. Use **Copy diagnostics** in the menu if relevant. Review diagnostic text before sharing and never include passwords, tokens, private keys or personal information.
 
-See the [changelog](CHANGELOG.md) for the version history. Earlier 0.2.x builds were experimental and are not recommended for new installations.
+For security vulnerabilities, use the private reporting instructions in [SECURITY.md](SECURITY.md). Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License and credits
+Builds are produced by [GitHub Actions](.github/workflows/ci.yml) using a macOS 15 runner, Swift Package Manager tests and native macOS compilation. See [manual testing](Docs/TESTING.md) and the [build and release guide](Docs/GITHUB.md). The minimum deployment target is macOS 13; the CI runner does not constitute a full hardware or OS-version test matrix.
 
-Wakelane is released under the [MIT License](LICENSE). Inspired by [LidAwake](https://github.com/Vladimir-Podgornyi/LidAwake), with an independent implementation. Apple and macOS are trademarks of Apple Inc.; Wakelane is not affiliated with or endorsed by Apple.
+## License
 
-Other projects from the same GitHub account: [Portlane](https://github.com/sysctrladm/portlane) · [Mailane](https://github.com/sysctrladm/mailane).
+Wakelane is free and open source under the [MIT License](LICENSE). Inspired by [LidAwake](https://github.com/Vladimir-Podgornyi/LidAwake), with an independent implementation. Wakelane is not affiliated with or endorsed by Apple.
 
-<p align="center">Designed for your Mac.</p>
+---
+
+<p align="center">
+  Developed by <strong>Mohammad Naeim</strong> · <a href="https://rootprompt.ir/">RootPrompt</a><br>
+  © 2026 RootPrompt
+</p>
