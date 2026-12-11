@@ -16,6 +16,8 @@ Open https://github.com/sysctrladm/wakelane/settings/secrets/actions and add the
 
 Clear the clipboard after entering secrets with `printf '' | pbcopy`. Limit write access to this repository; a modified workflow running on a trusted branch could access the signing key. Do not expose secrets to pull requests. The P12 and password are both necessary for release signing.
 
+For v0.2.3, reuse all three existing secrets and the original certificate. The workflow pins the imported leaf fingerprint, checks expiration, adds scoped runner-only code-signing trust and uses `security verify-cert -p codeSign` rather than treating the self-signed leaf as a CA. Any validation failure stops the build.
+
 Push the approved update. The main workflow imports the certificate into a disposable keychain, adds code-signing-only trust for the self-signed certificate on the ephemeral runner, signs both binaries and checks the expected requirements. The build must pass before tagging. With no secrets, main builds remain ad-hoc (ordinary modes only); tagged releases now require certificate signing. The tag must match the app version. A self-signed build skips Apple notarization and does not use Apple's timestamp server.
 
 ## Install and authorize

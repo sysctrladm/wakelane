@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 — Signing workflow fix
+
+- Replace generic CA-chain verification of the pinned self-signed leaf with native macOS code-signing trust validation.
+- Keep the existing signing identity, certificate fingerprint checks and positive/negative app/helper signature checks.
+- Attempt to remove runner-local trust even if verification fails.
+- No power engine, icons or installer design changes. Native signing and hardware validation remain pending.
+
 ## 0.2.2 — Experimental free signing
 
 - Accept a persistent self-signed or Developer ID leaf certificate; enforce exact certificate and peer identifier for XPC. Ad-hoc builds remain blocked.

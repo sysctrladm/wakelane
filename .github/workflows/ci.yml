@@ -45,7 +45,7 @@ jobs:
           security unlock-keychain -p "$password" "$keychain"
           security import "$cert" -P "$P12_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
-          security list-keychains -d user -s "$keychain"
+          security list-keychains -d user -s "$keychain" /Library/Keychains/System.keychain
           # Extract public leaf only, never the private key.
           /usr/bin/openssl pkcs12 -in "$cert" -clcerts -nokeys -passin env:P12_PASSWORD | /usr/bin/openssl x509 -outform DER > "$public"
           fingerprint=$(/usr/bin/openssl x509 -inform DER -in "$public" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')
@@ -54,9 +54,14 @@ jobs:
             [[ "$(echo "$IDENTITY" | tr 'a-f' 'A-F')" == "$(echo "$fingerprint" | tr 'a-f' 'A-F')" ]]
             # Trust ONLY this code-signing certificate for code signing on the
             # disposable hosted runner; never modify a user's Mac from CI.
-            /usr/bin/openssl x509 -inform DER -in "$public" -out "$RUNNER_TEMP/wakelane-public.pem"
-            /usr/bin/openssl verify -CAfile "$RUNNER_TEMP/wakelane-public.pem" "$RUNNER_TEMP/wakelane-public.pem"
+            # A self-signed end-entity (CA:FALSE) is not a CA chain. The
+            # expected fingerprint above pins this exact certificate. Let macOS
+            # evaluate its code-signing policy after installing scoped trust.
+            /usr/bin/openssl x509 -inform DER -in "$public" -noout -checkend 0
+            # Mark before adding trust so cleanup runs even if verification fails.
+            touch "$RUNNER_TEMP/wakelane-trust-attempted"
             sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$public"
+            security verify-cert -c "$public" -p codeSign
             kind=self-signed
           elif [[ "$IDENTITY" == 'Developer ID Application:'* ]]; then
             kind=developer-id
@@ -105,11 +110,11 @@ jobs:
       - name: Remove signing material
         if: always()
         run: |
-          if [[ -f "$RUNNER_TEMP/wakelane-signing.cer" && "${SIGN_KIND:-}" == self-signed ]]; then
+          if [[ -f "$RUNNER_TEMP/wakelane-signing.cer" && -f "$RUNNER_TEMP/wakelane-trust-attempted" ]]; then
             sudo security remove-trusted-cert -d "$RUNNER_TEMP/wakelane-signing.cer" || true
           fi
           security delete-keychain "$RUNNER_TEMP/wakelane-signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/wakelane-signing.p12" "$RUNNER_TEMP/wakelane-signing.cer" "$RUNNER_TEMP/wakelane-public.pem"
+          rm -f "$RUNNER_TEMP/wakelane-signing.p12" "$RUNNER_TEMP/wakelane-signing.cer" "$RUNNER_TEMP/wakelane-trust-attempted"
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: macos
