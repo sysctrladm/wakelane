@@ -10,15 +10,30 @@ permissions:
 jobs:
   macos:
     runs-on: macos-15
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     outputs:
       dmg_name: ${{ steps.dmg.outputs.name }}
+      dmg_sha256: ${{ steps.dmg.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.17'
+          architecture: arm64
+      - name: Verify stable toolchain
+        run: bash Scripts/verify-toolchain.sh
       - name: Unit tests and macOS compile
         run: swift test
+      - name: Native smoke tests
+        run: bash Scripts/native-smoke.sh
       - name: Build and style DMG
         run: bash Scripts/package.sh
+      - name: Validate packaged app and mount DMG
+        run: bash Scripts/verify-dmg.sh
       - name: Locate the single DMG
         id: dmg
         shell: bash
@@ -30,8 +45,10 @@ jobs:
           [[ -f "${files[0]}" ]]
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
           echo "name=${files[0]##*/}" >> "$GITHUB_OUTPUT"
+          hash=$(shasum -a 256 "${files[0]}")
+          echo "sha256=${hash%% *}" >> "$GITHUB_OUTPUT"
       - name: Upload DMG only (no ZIP)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ steps.dmg.outputs.path }}
           archive: false
@@ -43,7 +60,7 @@ jobs:
        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     needs: macos
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -51,11 +68,15 @@ jobs:
       group: wakelane-publish-release
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.17'
+          architecture: x64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.macos.outputs.dmg_name }}
           path: release
@@ -65,8 +86,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DMG_NAME: ${{ needs.macos.outputs.dmg_name }}
+          DMG_SHA256: ${{ needs.macos.outputs.dmg_sha256 }}
         run: |
           set -euo pipefail
+          python3 -c 'import sys; assert sys.version_info[:3] == (3, 13, 17) and sys.version_info.releaselevel == "final", sys.version'
           version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version"
@@ -77,6 +100,8 @@ jobs:
           [[ "$DMG_NAME" == "Wakelane-$version-arm64.dmg" ]]
           dmg="release/$DMG_NAME"
           [[ -s "$dmg" && -s LICENSE ]]
+          [[ "$DMG_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$DMG_SHA256" "$dmg" | sha256sum --check --strict
 
           # An already published stable release with the expected asset is final.
           release_json=''
@@ -118,6 +143,12 @@ jobs:
             if ! jq -e --arg name "$DMG_NAME" 'any(.assets[]; .name == $name and .size > 0)' <<< "$release_json" >/dev/null; then
               gh release upload "$tag" "$dmg"
             fi
+            # A pre-existing incomplete release asset must be the exact validated
+            # build before promotion. Never clobber or silently bless another DMG.
+            verify_dir=$(mktemp -d)
+            trap 'rm -rf "$verify_dir"' EXIT
+            gh release download "$tag" --pattern "$DMG_NAME" --dir "$verify_dir"
+            printf '%s  %s\n' "$DMG_SHA256" "$verify_dir/$DMG_NAME" | sha256sum --check --strict
             gh release edit "$tag" --draft=false --prerelease=false --latest
           fi
           gh release view "$tag" --json url,isDraft,isPrerelease,assets

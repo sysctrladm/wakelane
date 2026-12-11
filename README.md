@@ -58,7 +58,7 @@ Built with Swift, AppKit and native IOKit power assertions, without bundling a w
 3. Launch Wakelane from Applications and look for the coffee cup in the menu bar. Wakelane does not require a Dock icon.
 4. Eject the installer disk image.
 
-No additional software or development tools are required. The source archives are not installers. If no DMG is listed yet, the public release is not available. Prereleases can be found on the [all releases page](https://github.com/sysctrladm/wakelane/releases).
+No additional software or development tools are required. The source archives are not installers. If no DMG is listed yet, the public release is not available. See the [all releases page](https://github.com/sysctrladm/wakelane/releases) for published versions.
 
 > **First launch:** Public builds are ad-hoc signed, not Apple-notarized. macOS may block the first launch. If you trust the official download, use the app-specific **Open Anyway** option in System Settings → Privacy & Security, when offered. Never disable Gatekeeper or bypass a malware warning.
 
