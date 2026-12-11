@@ -1,12 +1,10 @@
-# GitHub-only development
+# GitHub-only build and release
 
-No local Xcode, Swift, Git, GitHub CLI or Homebrew required. This package targets `sysctrladm/wakelane`; it does not create that repository.
+Use existing Git to push source. GitHub Actions performs all builds and tests. No local development toolchain installation required.
 
-1. Open https://github.com/new, choose `wakelane` and initialize with a README. Private is recommended during validation; standard hosted runners are free for public repositories, while private repositories consume plan-dependent included usage.
-2. Extract the source ZIP using macOS Finder. Open the inner `wakelane` directory. From the repository's **Add file > Upload files**, upload `Sources`, `Tests`, `Resources`, `Scripts`, `Docs`, `Package.swift`, `README.md`, and `CHANGELOG.md` to the root (not the enclosing `wakelane` folder). Use a new branch and merge if branch protection requires it.
-3. Create `.gitignore` with **Add file > Create new file** if it wasn't uploaded. Copy it from the supplied source (Finder can show hidden files with Command-Shift-period). Then create `.github/workflows/ci.yml` using the same GitHub editor and copy the exact supplied YAML into it. If the workflow was already uploaded, do not duplicate it. Commit.
-4. Open **Actions > Build Wakelane**. The first run should start on the main-branch commit; alternatively choose **Run workflow**. The workflow invokes scripts with Bash, so browser upload does not need to preserve executable bits. GitHub compiles, tests, and packages an Apple silicon developer preview on macos-15.
-5. Open the successful run and download **Wakelane-developer-preview** under Artifacts. Extract the outer ZIP with Finder. It contains a DMG, application ZIP, and checksums. Use the DMG or app ZIP, not the source archive. The binary is ad-hoc signed, not Developer ID signed or notarized. Gatekeeper may refuse to open it. Do not disable Gatekeeper or SIP. If blocked, public distribution requires proper signing/notarization. Test physically on a supported Mac; CI cannot verify real lid, battery or thermal behavior.
-6. After verification, use **Releases > Draft a new release**, create tag `v0.1.0` against the verified commit, title it `Wakelane v0.1.0 — Developer Preview`, attach the binary ZIP/DMG and checksums, and mark as a pre-release. Do not publish as a stable release until hardware validation and proper signing are complete.
+1. Commit and push source to main, then open the repository's Actions tab.
+2. A successful `Build Wakelane DMG` run produces `Wakelane-DMG`. GitHub Actions wraps the single DMG in a ZIP when you download the artifact.
+3. For a direct `.dmg` download, tag the verified commit with `git tag -a v0.2.0 -m "Wakelane v0.2.0 preview"` and `git push origin v0.2.0`. The tag workflow creates a prerelease with the single DMG asset. GitHub also automatically shows source archives; these are not app installers.
+4. Open Releases and download the DMG asset. No standalone app ZIP is built or released.
 
-For subsequent changes, edit files on GitHub (or press `.` in the repository to open github.dev), commit, and monitor Actions. There is no need to run local developer commands. The runner is Apple silicon; an Intel build is not included in this workflow. The app code remains unchanged from v0.1.0.
+See CLOSED-LID.md for signing requirements before trying closed-lid mode. Do not tag a build as verified until its compilation and hardware limitations are understood.

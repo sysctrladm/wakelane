@@ -18,3 +18,7 @@
 - Test on MacBook with battery and desktop Mac without battery, and on each intended macOS release/architecture. Record exact model, OS and outcome.
 
 Do not treat CI, simulated sensors or successful packaging as evidence that actual closed-lid operation or thermal behavior works.
+
+## v0.2.0 additional tests
+
+See CLOSED-LID.md for the signed-helper test matrix. No native hardware checks were performed in the Linux development environment. The DMG window and background must be checked on the actual macOS build. Verify the app and Applications link appear without overlapping labels, then test copying to Applications.

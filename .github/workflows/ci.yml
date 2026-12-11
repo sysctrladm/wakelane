@@ -1,7 +1,8 @@
-name: Build Wakelane
+name: Build Wakelane DMG
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,34 +10,90 @@ permissions:
 jobs:
   macos:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain
-        run: swift --version
       - name: Unit tests and macOS compile
         run: swift test
-      - name: Build and package developer preview
-        run: bash Scripts/package.sh
-      - name: Create DMG
+      - name: Import optional Developer ID certificate
+        if: github.event_name != 'pull_request'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         shell: bash
         run: |
           set -euo pipefail
-          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
-          dmg="Wakelane-${version}-$(uname -m)-developer-preview.dmg"
-          staging=$(mktemp -d)
-          trap 'rm -rf "$staging"' EXIT
-          ditto dist/Wakelane.app "$staging/Wakelane.app"
-          ln -s /Applications "$staging/Applications"
-          hdiutil create -volname Wakelane -srcfolder "$staging" -format UDZO "dist/$dmg"
-          (cd dist && shasum -a 256 "$dmg" > "$dmg.sha256")
-      - name: Upload developer preview
+          if [[ -z "$P12" && -z "$IDENTITY" ]]; then
+            echo 'Ad-hoc preview: closed-lid helper disabled.'
+            exit 0
+          fi
+          [[ -n "$P12" && -n "$P12_PASSWORD" && "$IDENTITY" == 'Developer ID Application:'* ]]
+          keychain="$RUNNER_TEMP/wakelane-signing.keychain-db"
+          cert="$RUNNER_TEMP/wakelane-signing.p12"
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          printf '%s' "$P12" | base64 -D > "$cert"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$cert" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          rm -f "$cert"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+      - name: Build and style DMG
+        run: bash Scripts/package.sh
+      - name: Optional notarization
+        if: github.event_name != 'pull_request'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$APPLE_ID" && -z "$APPLE_PASSWORD" && -z "$APPLE_TEAM" ]]; then
+            echo 'Not notarized — developer preview.'
+            exit 0
+          fi
+          [[ -n "${SIGN_IDENTITY:-}" && -n "$APPLE_ID" && -n "$APPLE_PASSWORD" && -n "$APPLE_TEAM" ]]
+          dmg=$(find dist -maxdepth 1 -name '*.dmg' -print -quit)
+          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" --wait
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+      - name: Upload DMG only
         uses: actions/upload-artifact@v4
         with:
-          name: Wakelane-developer-preview
-          path: |
-            dist/*-developer-preview.zip
-            dist/*-developer-preview.dmg
-            dist/*.sha256
+          name: Wakelane-DMG
+          path: dist/*.dmg
           if-no-files-found: error
           retention-days: 14
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/wakelane-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/wakelane-signing.p12"
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wakelane-DMG
+          path: release
+      - name: Publish direct DMG download as prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          shopt -s nullglob
+          files=(release/Wakelane-"$version"-*.dmg)
+          [[ ${#files[@]} == 1 ]]
+          gh release create "$tag" "${files[0]}" --verify-tag --prerelease --title "Wakelane $tag" --notes 'Developer preview. Closed-lid mode requires Developer ID signing and helper authorization; physical hardware validation pending.'

@@ -2,9 +2,11 @@ import AppKit
 import Foundation
 import ServiceManagement
 import WakelaneCore
+import WakelaneMac
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let power = PowerAssertions()
+    private let closedLid = ClosedLidClient()
     private let clock = ContinuousClock()
     private lazy var origin = clock.now
     private var now: TimeInterval {
@@ -46,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() })
     }
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate(); power.release()
+        timer?.invalidate(); power.release(); closedLid.stop()
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
     }
     private func tick() {
@@ -56,9 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             decision = SafetyEngine.evaluate(session: session, environment: environment, policy: policy, now: time)
             switch decision {
             case .active:
+                if session.mode == .closedLid {
+                    closedLid.renew(now: time, remaining: session.remaining(at: time), minimumBattery: policy.minimumBattery, acOnly: policy.acOnly) { [weak self] ok, message in
+                        guard let self, self.session?.mode == .closedLid else { return }
+                        if !ok { self.stopSession(message: message) } else { self.refreshStatus() }
+                    }
+                }
                 do { try power.maintain(mode: session.mode, now: time, remaining: session.remaining(at: time)) }
                 catch { stopSession(message: error.localizedDescription); return }
-            case .waitingForPower: power.release()
+            case .waitingForPower:
+                power.release()
+                if session.mode == .closedLid { stopSession(message: "AC disconnected — closed-lid session ended"); return }
             case .stop(let reason): stopSession(message: reason.rawValue); return
             case nil: power.release()
             }
@@ -66,12 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshStatus()
     }
     private func start(_ mode: WakeMode) {
-        power.release()
-        session = Session(mode: mode, now: now, duration: durationMinutes == 0 ? nil : Double(durationMinutes * 60))
+        power.release(); closedLid.stop()
+        let duration = durationMinutes == 0 ? nil : Double(durationMinutes * 60)
+        if mode == .closedLid { closedLid.begin() }
+        session = Session(mode: mode, now: now, duration: mode == .closedLid ? min(duration ?? 7200, 14400) : duration)
         lastMessage = ""; tick(); rebuildMenu()
     }
     private func stopSession(message: String) {
-        power.release(); session = nil; decision = nil; lastMessage = message
+        power.release(); closedLid.stop(); session = nil; decision = nil; lastMessage = message
         refreshStatus()
     }
     private func image(_ name: String) -> NSImage? {
@@ -89,13 +101,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
     private func refreshStatus() {
-        let icon = MenuBarIcon.resolve(mode: session?.mode, decision: decision).rawValue
+        let awaitingHelper = session?.mode == .closedLid && !closedLid.confirmed
+        let icon = MenuBarIcon.resolve(mode: session?.mode, decision: awaitingHelper ? nil : decision).rawValue
         if currentIcon != icon {
             status.button?.image = image(icon) ?? NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: "Wakelane")
             currentIcon = icon
         }
         let title: String
-        if decision == .waitingForPower { title = "Waiting for power" }
+        if awaitingHelper { title = "Authorizing closed-lid session" }
+        else if decision == .waitingForPower { title = "Waiting for power" }
         else if let session, decision == .active { title = session.mode.title }
         else { title = "Normal sleep" }
         let detail: String
@@ -115,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.item(withTag: 101)?.state = session?.mode == .system ? .on : .off
         menu.item(withTag: 102)?.state = session?.mode == .display ? .on : .off
         menu.item(withTag: 103)?.isEnabled = session != nil
+        menu.item(withTag: 104)?.state = session?.mode == .closedLid && closedLid.confirmed ? .on : .off
     }
     private func item(_ title: String, _ action: Selector? = nil, tag: Int = 0, checked: Bool = false, icon: String? = nil, key: String = "") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
@@ -130,7 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Normal sleep", #selector(end), tag: 100, icon: "inactive"))
         menu.addItem(item("Keep awake", #selector(startSystem), tag: 101, icon: "active"))
         menu.addItem(item("Keep display awake", #selector(startDisplay), tag: 102, icon: "display"))
-        menu.addItem(item("Closed-lid mode — not available yet", nil, icon: "closed-lid"))
+        menu.addItem(item("Closed-lid mode (experimental)", #selector(startClosedLid), tag: 104, icon: "closed-lid"))
+        if signedTeam() != nil && closedLid.service.status != .enabled {
+            menu.addItem(item("Authorize closed-lid helper…", #selector(authorizeHelper)))
+        }
         menu.addItem(.separator())
         let durations = NSMenu(); durations.autoenablesItems = false
         for minutes in [15, 30, 60, 120, 240, 0] {
@@ -157,6 +175,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func startSystem() { start(.system) }
     @objc private func startDisplay() { start(.display) }
+    @objc private func authorizeHelper() {
+        guard signedTeam() != nil else { showAlert("Signed build required", "Closed-lid mode requires a trusted Apple code signature. This preview cannot authorize the helper."); return }
+        do {
+            if closedLid.service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            else if closedLid.service.status != .enabled { try closedLid.service.register() }
+            if closedLid.service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        } catch { showAlert("Helper authorization", error.localizedDescription) }
+        rebuildMenu()
+    }
+    @objc private func startClosedLid() {
+        guard signedTeam() != nil else { showAlert("Signed build required", "Closed-lid mode is disabled in ad-hoc signed builds. Ordinary modes remain available."); return }
+        guard closedLid.available else { authorizeHelper(); return }
+        let alert = NSAlert(); alert.messageText = "Start closed-lid mode?"
+        alert.informativeText = "Experimental. Keep the Mac on a ventilated surface, never in a bag. Lock the screen using Control–Command–Q before closing the lid. Closed-lid sessions are limited to four hours (two hours if Unlimited is selected)."
+        alert.addButton(withTitle: "Start"); alert.addButton(withTitle: "Cancel")
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { start(.closedLid) }
+    }
     @objc private func end() { stopSession(message: "Normal macOS sleep"); rebuildMenu() }
     @objc private func changeDuration(_ sender: NSMenuItem) { durationMinutes = sender.tag; defaults.set(durationMinutes, forKey: "duration"); rebuildMenu() }
     @objc private func toggleAC() { policy.acOnly.toggle(); defaults.set(policy.acOnly, forKey: "acOnly"); tick(); rebuildMenu() }
@@ -172,10 +208,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu()
     }
     @objc private func copyDiagnostics() {
-        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid override: not implemented"]
+        let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid helper: \(closedLid.available ? "authorized" : "unavailable")", "Closed-lid confirmed: \(closedLid.confirmed)"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.1.2", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. No root privileges or persistent power-setting changes. Closing the lid can still put your Mac to sleep. This is a developer preview.") }
+    @objc private func about() { showAlert("Wakelane 0.2.0", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

@@ -5,6 +5,7 @@ if [[ "$(uname -s)" != Darwin ]]; then echo 'The app bundle must be built on mac
 CONFIG="${CONFIGURATION:-release}"
 case "$CONFIG" in debug|release) ;; *) echo 'CONFIGURATION must be debug or release' >&2; exit 1;; esac
 swift build -c "$CONFIG" --product Wakelane
+swift build -c "$CONFIG" --product WakelaneHelper
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/Wakelane"
 APP="$PWD/dist/Wakelane.app"
 # Build in staging, then replace only our generated app bundle.
@@ -12,8 +13,10 @@ mkdir -p dist
 STAGE="$(mktemp -d "$PWD/dist/.stage.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 BUNDLE="$STAGE/Wakelane.app"
-mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources/MenuBar" "$STAGE/AppIcon.iconset"
+mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources/MenuBar" "$BUNDLE/Contents/Library/LaunchDaemons" "$STAGE/AppIcon.iconset"
 cp "$BIN" "$BUNDLE/Contents/MacOS/Wakelane"
+cp "$(dirname "$BIN")/WakelaneHelper" "$BUNDLE/Contents/MacOS/WakelaneHelper"
+cp Resources/LaunchDaemons/*.plist "$BUNDLE/Contents/Library/LaunchDaemons/"
 cp Resources/Info.plist "$BUNDLE/Contents/Info.plist"
 cp Resources/MenuBar/*.png "$BUNDLE/Contents/Resources/MenuBar/"
 for size in 16 32 128 256 512; do
@@ -23,9 +26,13 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$STAGE/AppIcon.iconset" -o "$BUNDLE/Contents/Resources/AppIcon.icns"
 plutil -lint "$BUNDLE/Contents/Info.plist"
-# Local development signing only, not Developer ID or notarization.
-codesign --force --sign - "$BUNDLE"
-codesign --verify --strict --verbose=2 "$BUNDLE"
+# Sign nested executable first. Ad-hoc builds cannot enable closed-lid mode.
+IDENTITY="${SIGN_IDENTITY:--}"
+OPTIONS=()
+if [[ "$IDENTITY" != '-' ]]; then OPTIONS=(--options runtime --timestamp); fi
+codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} --identifier ir.rootprompt.wakelane.helper "$BUNDLE/Contents/MacOS/WakelaneHelper"
+codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} "$BUNDLE"
+codesign --verify --deep --strict --verbose=2 "$BUNDLE"
 rm -rf "$APP"
 mv "$BUNDLE" "$APP"
 printf '\nBuilt: %s\n' "$APP"

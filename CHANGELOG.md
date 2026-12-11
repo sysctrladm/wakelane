@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — experimental preview
+
+- Distinct display and closed-lid icon mapping.
+- Signed privileged helper source, session leases and recovery journal.
+- Styled DMG-only CI artifacts and direct prerelease download on version tags.
+- Automatic screen locking deferred; hardware and native compile verification pending.
+
+
 ## 0.1.2 — distinct display-awake icon
 
 - Add detached display marker and Retina assets.

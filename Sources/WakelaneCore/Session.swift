@@ -1,8 +1,10 @@
 import Foundation
 
 public enum WakeMode: String, CaseIterable, Sendable {
-    case system, display
-    public var title: String { self == .system ? "Keep awake" : "Keep display awake" }
+    case system, display, closedLid
+    public var title: String {
+        switch self { case .system: return "Keep awake"; case .display: return "Keep display awake"; case .closedLid: return "Closed-lid mode" }
+    }
 }
 public enum PowerSource: String, Sendable { case ac, battery, unknown }
 public enum ThermalLevel: String, Sendable { case nominal, fair, serious, critical, unknown }
@@ -63,11 +65,12 @@ public enum SafetyEngine {
 /// The same icon mapping is used for the status item across session transitions.
 public enum MenuBarIcon: String, Sendable {
     case inactive, active, display, paused
+    case closedLid = "closed-lid"
 
     public static func resolve(mode: WakeMode?, decision: Decision?) -> Self {
         guard let mode else { return .inactive }
         switch decision {
-        case .active: return mode == .display ? .display : .active
+        case .active: switch mode { case .system: return .active; case .display: return .display; case .closedLid: return .closedLid }
         case .waitingForPower: return .paused
         default: return .inactive
         }
