@@ -38,26 +38,89 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     needs: macos
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+    concurrency:
+      group: wakelane-publish-release
+      cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.macos.outputs.dmg_name }}
           path: release
-      - name: Publish direct DMG download as prerelease
+      - name: Publish stable release and direct DMG
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DMG_NAME: ${{ needs.macos.outputs.dmg_name }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          version="${tag#v}"
-          shopt -s nullglob
-          files=(release/Wakelane-"$version"-*.dmg)
-          [[ ${#files[@]} == 1 ]]
-          gh release create "$tag" "${files[0]}" --verify-tag --prerelease --title "Wakelane $tag" --notes 'Native Edition developer preview. Ad-hoc signed, not Apple-notarized. Existing 0.2.x users must complete the legacy migration before replacing the app.'
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo '::error::Version tag does not match the application version.'
+            exit 1
+          fi
+          [[ "$DMG_NAME" == "Wakelane-$version-arm64.dmg" ]]
+          dmg="release/$DMG_NAME"
+          [[ -s "$dmg" && -s LICENSE ]]
+
+          # An already published stable release with the expected asset is final.
+          release_json=''
+          if release_json=$(gh release view "$tag" --json isDraft,isPrerelease,assets); then
+            if jq -e --arg name "$DMG_NAME" '(.isDraft | not) and (.isPrerelease | not) and any(.assets[]; .name == $name and .size > 0)' <<< "$release_json" >/dev/null; then
+              echo "Release $tag already published; leaving it untouched."
+              exit 0
+            fi
+          else
+            release_json=''
+          fi
+
+          # Never move an existing tag. Allow an earlier tag only if the
+          # differences are confined to the approved release documentation/CI.
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            tag_commit=$(git rev-parse "refs/tags/$tag^{commit}")
+            if ! git diff --quiet "$tag_commit" "$GITHUB_SHA" -- . \
+              ':(exclude)README.md' ':(exclude)CHANGELOG.md' \
+              ':(exclude)LICENSE' ':(exclude)SECURITY.md' \
+              ':(exclude)CONTRIBUTING.md' ':(exclude).github/ISSUE_TEMPLATE/**' \
+              ':(exclude).github/workflows/ci.yml'; then
+              echo "::error::Existing $tag points to different application or packaging source. Refusing to publish mismatched binaries."
+              exit 1
+            fi
+          elif [[ -n "$release_json" ]]; then
+            echo "::error::Release $tag exists but its tag is missing. Resolve it manually."
+            exit 1
+          else
+            # Create an exact commit tag, not a moving branch reference.
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+
+          if [[ -z "$release_json" ]]; then
+            gh release create "$tag" "$dmg" LICENSE --verify-tag --latest \
+              --title "Wakelane $tag — Native Edition" \
+              --notes 'Native macOS menu bar utility. macOS 13+ · Apple Silicon. Ad-hoc signed, not Apple-notarized. See the README for installation and legacy migration; MIT license notice attached.'
+          else
+            # Recover incomplete releases without clobbering any existing asset.
+            if ! jq -e --arg name "$DMG_NAME" 'any(.assets[]; .name == $name and .size > 0)' <<< "$release_json" >/dev/null; then
+              gh release upload "$tag" "$dmg"
+            fi
+            if ! jq -e 'any(.assets[]; .name == "LICENSE" and .size > 0)' <<< "$release_json" >/dev/null; then
+              gh release upload "$tag" LICENSE
+            fi
+            gh release edit "$tag" --draft=false --prerelease=false --latest
+          fi
+          gh release view "$tag" --json url,isDraft,isPrerelease,assets
