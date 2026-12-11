@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — menu bar icon refinement
+
+- Larger, vertically centered cups in unmarked states, consistent stroke weight and detached lightning/pause markers.
+- Explicit 1x and 2x template image representations for non-Retina and Retina displays.
+- Closed-lid icon remains a preview only; the engine is not implemented.
+
 ## 0.1.0 — developer preview
 
 - Original Wakelane monochrome coffee-and-energy icon system.

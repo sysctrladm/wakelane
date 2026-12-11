@@ -75,8 +75,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshStatus()
     }
     private func image(_ name: String) -> NSImage? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "MenuBar"), let image = NSImage(contentsOf: url) else { return nil }
-        image.size = NSSize(width: 20, height: 20); image.isTemplate = true; return image
+        let size = NSSize(width: 22, height: 20)
+        let image = NSImage(size: size)
+        for suffix in ["", "@2x"] {
+            guard let url = Bundle.main.url(forResource: name + suffix, withExtension: "png", subdirectory: "MenuBar"),
+                  let data = try? Data(contentsOf: url),
+                  let rep = NSBitmapImageRep(data: data) else { continue }
+            rep.size = size
+            image.addRepresentation(rep)
+        }
+        guard !image.representations.isEmpty else { return nil }
+        image.isTemplate = true
+        return image
     }
     private func refreshStatus() {
         let icon = decision == .waitingForPower ? "paused" : (decision == .active ? "active" : "inactive")
@@ -165,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid override: not implemented"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.1.0", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. No root privileges or persistent power-setting changes. Closing the lid can still put your Mac to sleep. This is a developer preview.") }
+    @objc private func about() { showAlert("Wakelane 0.1.1", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. No root privileges or persistent power-setting changes. Closing the lid can still put your Mac to sleep. This is a developer preview.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

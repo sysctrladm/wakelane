@@ -2,7 +2,7 @@
 <h1 align="center">Wakelane</h1>
 <p align="center">Stay awake. Stay productive.</p>
 
-Native macOS menu bar power utility. **v0.1.0 — developer preview**.
+Native macOS menu bar power utility. **v0.1.1 — developer preview**.
 No dependencies, accounts, telemetry, privileged commands or persistent power-setting changes.
 
 ## Features
