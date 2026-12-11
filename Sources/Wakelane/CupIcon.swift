@@ -2,18 +2,20 @@ import AppKit
 import CoreGraphics
 import WakelaneCore
 
-/// One vector template for every mode. Nominal visible bounds: 24 × 20 pt.
-/// The 26 × 22 pt canvas gives a one-point antialiasing margin.
+/// One vector template for every mode. Nominal visible bounds: 21.6 × 18 pt.
+/// Scale the original 26 × 22 geometry uniformly to a 23.4 × 19.8 pt canvas.
 /// Nothing outside the cup changes when the state changes.
 enum CupIcon {
     static func image(for icon: MenuBarIcon) -> NSImage {
-        let size = NSSize(width: 26, height: 22)
+        let designSize = NSSize(width: 26, height: 22)
+        let scale: CGFloat = 0.9
+        let size = NSSize(width: designSize.width * scale, height: designSize.height * scale)
         let image = NSImage(size: size, flipped: true) { rect in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             c.saveGState()
             defer { c.restoreGState() }
             c.translateBy(x: rect.minX, y: rect.minY)
-            c.scaleBy(x: rect.width / size.width, y: rect.height / size.height)
+            c.scaleBy(x: rect.width / designSize.width, y: rect.height / designSize.height)
             c.setStrokeColor(CGColor(gray: 0, alpha: 1))
             c.setFillColor(CGColor(gray: 0, alpha: 1))
             c.setLineWidth(2)

@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var environment = Environment(power: .unknown, batteryPercent: nil, thermal: .unknown)
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
-    private let status = NSStatusBar.system.statusItem(withLength: 34)
+    private let status = NSStatusBar.system.statusItem(withLength: 31)
     private let menu = NSMenu()
     private var headline: NSMenuItem?
     private var details: NSMenuItem?

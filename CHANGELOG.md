@@ -1,6 +1,12 @@
 # Changelog
 
 
+## 0.3.1 — Menu bar sizing
+
+- Uniformly scale all four cup icons to 18-point nominal visible height (90% of the previous dimensions).
+- Reduce fixed status item width from 34 to 31 points; retain cup geometry, internal indicators and relative stroke weights.
+- Application icon, power engine, legacy migration, DMG and CI workflow unchanged.
+
 ## 0.3.0 — Native Edition
 
 - Remove closed-lid mode, bundled root daemon, XPC and certificate signing requirements.
