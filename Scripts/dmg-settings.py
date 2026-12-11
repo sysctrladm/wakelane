@@ -1,15 +1,15 @@
-# Read by dmgbuild on the GitHub-hosted macOS runner.
+# Portlane-style Finder layout; arrow is the only background artwork.
 import os
 app = os.path.abspath(defines['app'])
 files = [app]
 symlinks = {'Applications': '/Applications'}
 icon = os.path.join(app, 'Contents', 'Resources', 'AppIcon.icns')
 background = os.path.abspath('Resources/Installer/background.png')
-window_rect = ((180, 160), (640, 360))
-icon_locations = {'Wakelane.app': (155, 188), 'Applications': (485, 188)}
-hide_extensions = ['Wakelane.app']
-icon_size = 100
-text_size = 13
+window_rect = ((180, 160), (590, 240))
+icon_locations = {'Wakelane.app': (142, 101), 'Applications': (442, 101)}
+hide_extensions = []
+icon_size = 88
+text_size = 14
 format = 'UDZO'
 show_status_bar = False
 show_toolbar = False

@@ -9,17 +9,17 @@ final class ClosedLidClient {
     private var lastRenewal = -Double.infinity
     private(set) var confirmed = false
     var service: SMAppService { .daemon(plistName: daemonPlist) }
-    var available: Bool { signedTeam() != nil && service.status == .enabled }
+    var available: Bool { signingCertificateFingerprint() != nil && service.status == .enabled }
 
     func begin() { token = UUID().uuidString; confirmed = false; lastRenewal = -.infinity; inFlight = false }
     func renew(now: Double, remaining: Double?, minimumBattery: Int, acOnly: Bool, result: @escaping (Bool, String) -> Void) {
-        guard let token, let team = signedTeam(), service.status == .enabled else { result(false, "Signed helper not authorized"); return }
+        guard let token, let fingerprint = signingCertificateFingerprint(), service.status == .enabled else { result(false, "Signed helper not authorized"); return }
         if inFlight || now - lastRenewal < 5 { return }
         let seconds = min(20, remaining ?? 20)
         guard seconds > 0 else { result(false, "Session finished"); return }
         if connection == nil {
             let new = NSXPCConnection(machServiceName: helperID, options: .privileged)
-            new.setCodeSigningRequirement(requirement(identifier: helperID, team: team))
+            new.setCodeSigningRequirement(requirement(identifier: helperID, fingerprint: fingerprint))
             new.remoteObjectInterface = NSXPCInterface(with: ClosedLidService.self)
             let disconnected: () -> Void = { [weak self] in
                 DispatchQueue.main.async {

@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshStatus()
     }
     private func image(_ name: String) -> NSImage? {
-        let size = NSSize(width: 22, height: 20)
+        let size = NSSize(width: 17.6, height: 16)
         let image = NSImage(size: size)
         for suffix in ["", "@2x"] {
             guard let url = Bundle.main.url(forResource: name + suffix, withExtension: "png", subdirectory: "MenuBar"),
@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Keep awake", #selector(startSystem), tag: 101, icon: "active"))
         menu.addItem(item("Keep display awake", #selector(startDisplay), tag: 102, icon: "display"))
         menu.addItem(item("Closed-lid mode (experimental)", #selector(startClosedLid), tag: 104, icon: "closed-lid"))
-        if signedTeam() != nil && closedLid.service.status != .enabled {
+        if signingCertificateFingerprint() != nil && closedLid.service.status != .enabled {
             menu.addItem(item("Authorize closed-lid helper…", #selector(authorizeHelper)))
         }
         menu.addItem(.separator())
@@ -176,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func startSystem() { start(.system) }
     @objc private func startDisplay() { start(.display) }
     @objc private func authorizeHelper() {
-        guard signedTeam() != nil else { showAlert("Signed build required", "Closed-lid mode requires a trusted Apple code signature. This preview cannot authorize the helper."); return }
+        guard signingCertificateFingerprint() != nil else { showAlert("Signed build required", "Closed-lid mode requires a certificate-signed Wakelane build (self-signed or Developer ID). Configure the signing secrets and rebuild on GitHub."); return }
         do {
             if closedLid.service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             else if closedLid.service.status != .enabled { try closedLid.service.register() }
@@ -185,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildMenu()
     }
     @objc private func startClosedLid() {
-        guard signedTeam() != nil else { showAlert("Signed build required", "Closed-lid mode is disabled in ad-hoc signed builds. Ordinary modes remain available."); return }
+        guard signingCertificateFingerprint() != nil else { showAlert("Signed build required", "This build has no signing certificate. Configure free signing in GitHub and download the new DMG. Ordinary modes remain available."); return }
         guard closedLid.available else { authorizeHelper(); return }
         let alert = NSAlert(); alert.messageText = "Start closed-lid mode?"
         alert.informativeText = "Experimental. Keep the Mac on a ventilated surface, never in a bag. Lock the screen using Control–Command–Q before closing the lid. Closed-lid sessions are limited to four hours (two hours if Unlimited is selected)."
@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lines = ["Wakelane \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")", "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)", "Mode: \(session?.mode.rawValue ?? "off")", "State: \(String(describing: decision))", "Power: \(environment.power.rawValue)", "Battery: \(environment.batteryPercent.map(String.init) ?? "unknown")", "Thermal: \(environment.thermal.rawValue)", "AC only: \(policy.acOnly)", "Battery cutoff: \(policy.minimumBattery)%", "Last message: \(lastMessage)", "Closed-lid helper: \(closedLid.available ? "authorized" : "unavailable")", "Closed-lid confirmed: \(closedLid.confirmed)"]
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
-    @objc private func about() { showAlert("Wakelane 0.2.1", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
+    @objc private func about() { showAlert("Wakelane 0.2.2", "Stay awake. Stay productive.\n\nNative macOS sleep prevention. Experimental closed-lid mode requires an authorized signed helper. Hardware validation pending. Never use inside a bag.") }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.addButton(withTitle: "OK")

@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests and macOS compile
         run: swift test
-      - name: Import optional Developer ID certificate
+      - name: Import persistent signing certificate (free self-signed or Developer ID)
         if: github.event_name != 'pull_request'
         env:
           P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
@@ -24,27 +24,56 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$P12" && -z "$IDENTITY" ]]; then
+          if [[ -z "$P12" && -z "$P12_PASSWORD" && -z "$IDENTITY" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo 'Configure persistent signing before publishing this closed-lid preview.' >&2
+              exit 1
+            fi
             echo 'Ad-hoc preview: closed-lid helper disabled.'
             exit 0
           fi
-          [[ -n "$P12" && -n "$P12_PASSWORD" && "$IDENTITY" == 'Developer ID Application:'* ]]
+          [[ -n "$P12" && -n "$P12_PASSWORD" && -n "$IDENTITY" ]]
           keychain="$RUNNER_TEMP/wakelane-signing.keychain-db"
           cert="$RUNNER_TEMP/wakelane-signing.p12"
-          password=$(openssl rand -hex 32)
+          public="$RUNNER_TEMP/wakelane-signing.cer"
+          umask 077
+          password=$(/usr/bin/openssl rand -hex 32)
           echo "::add-mask::$password"
           printf '%s' "$P12" | base64 -D > "$cert"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$cert" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security import "$cert" -P "$P12_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
           security list-keychains -d user -s "$keychain"
+          # Extract public leaf only, never the private key.
+          /usr/bin/openssl pkcs12 -in "$cert" -clcerts -nokeys -passin env:P12_PASSWORD | /usr/bin/openssl x509 -outform DER > "$public"
+          fingerprint=$(/usr/bin/openssl x509 -inform DER -in "$public" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')
+          [[ "$fingerprint" =~ ^[A-Fa-f0-9]{40}$ ]]
+          if [[ "$IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]; then
+            [[ "$(echo "$IDENTITY" | tr 'a-f' 'A-F')" == "$(echo "$fingerprint" | tr 'a-f' 'A-F')" ]]
+            # Trust ONLY this code-signing certificate for code signing on the
+            # disposable hosted runner; never modify a user's Mac from CI.
+            /usr/bin/openssl x509 -inform DER -in "$public" -out "$RUNNER_TEMP/wakelane-public.pem"
+            /usr/bin/openssl verify -CAfile "$RUNNER_TEMP/wakelane-public.pem" "$RUNNER_TEMP/wakelane-public.pem"
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$public"
+            kind=self-signed
+          elif [[ "$IDENTITY" == 'Developer ID Application:'* ]]; then
+            kind=developer-id
+          else
+            echo 'Invalid signing identity' >&2; exit 1
+          fi
+          # Ensure the requested leaf is a valid identity in our isolated keychain.
+          security find-identity -v -p codesigning "$keychain" | grep -qi "$fingerprint"
           rm -f "$cert"
-          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          {
+            echo "SIGN_IDENTITY=$fingerprint"
+            echo "SIGN_FINGERPRINT=$fingerprint"
+            echo "SIGN_KIND=$kind"
+          } >> "$GITHUB_ENV"
       - name: Build and style DMG
         run: bash Scripts/package.sh
-      - name: Optional notarization
+      - name: Optional Developer ID notarization
         if: github.event_name != 'pull_request'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -53,11 +82,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${SIGN_KIND:-}" != developer-id ]]; then
+            echo 'Self-signed/ad-hoc preview: not Apple-notarized.'
+            exit 0
+          fi
           if [[ -z "$APPLE_ID" && -z "$APPLE_PASSWORD" && -z "$APPLE_TEAM" ]]; then
             echo 'Not notarized — developer preview.'
             exit 0
           fi
-          [[ -n "${SIGN_IDENTITY:-}" && -n "$APPLE_ID" && -n "$APPLE_PASSWORD" && -n "$APPLE_TEAM" ]]
+          [[ -n "$APPLE_ID" && -n "$APPLE_PASSWORD" && -n "$APPLE_TEAM" ]]
           dmg=$(find dist -maxdepth 1 -name '*.dmg' -print -quit)
           xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" --wait
           xcrun stapler staple "$dmg"
@@ -72,8 +105,11 @@ jobs:
       - name: Remove signing material
         if: always()
         run: |
+          if [[ -f "$RUNNER_TEMP/wakelane-signing.cer" && "${SIGN_KIND:-}" == self-signed ]]; then
+            sudo security remove-trusted-cert -d "$RUNNER_TEMP/wakelane-signing.cer" || true
+          fi
           security delete-keychain "$RUNNER_TEMP/wakelane-signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/wakelane-signing.p12"
+          rm -f "$RUNNER_TEMP/wakelane-signing.p12" "$RUNNER_TEMP/wakelane-signing.cer" "$RUNNER_TEMP/wakelane-public.pem"
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: macos
@@ -96,4 +132,4 @@ jobs:
           shopt -s nullglob
           files=(release/Wakelane-"$version"-*.dmg)
           [[ ${#files[@]} == 1 ]]
-          gh release create "$tag" "${files[0]}" --verify-tag --prerelease --title "Wakelane $tag" --notes 'Developer preview. Closed-lid mode requires Developer ID signing and helper authorization; physical hardware validation pending.'
+          gh release create "$tag" "${files[0]}" --verify-tag --prerelease --title "Wakelane $tag" --notes 'Experimental certificate-signed developer preview. Self-signed builds are not Apple-notarized. Helper approval and physical hardware validation required.'

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 — Experimental free signing
+
+- Accept a persistent self-signed or Developer ID leaf certificate; enforce exact certificate and peer identifier for XPC. Ad-hoc builds remain blocked.
+- Add one-time credential setup script and GitHub signing workflow; verify signatures before packaging. Self-signed builds are not notarized.
+- Render all five icons at 17.6 × 16 pt, keeping the fixed 30-point slot.
+- Replace installer with compact Portlane-inspired arrow-only design and visible app extension.
+- Tagged releases require a signing certificate; the only application release asset is the DMG.
+- Native authorization, hardware sleep behavior and Finder layout still require validation.
+
 ## 0.2.1 — menu bar alignment
 
 - Fixed cup and saucer geometry and position in all five states.

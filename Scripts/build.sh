@@ -26,13 +26,33 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$STAGE/AppIcon.iconset" -o "$BUNDLE/Contents/Resources/AppIcon.icns"
 plutil -lint "$BUNDLE/Contents/Info.plist"
-# Sign nested executable first. Ad-hoc builds cannot enable closed-lid mode.
+# Sign nested executable first. Self-signed builds are not notarized.
 IDENTITY="${SIGN_IDENTITY:--}"
 OPTIONS=()
-if [[ "$IDENTITY" != '-' ]]; then OPTIONS=(--options runtime --timestamp); fi
+if [[ "$IDENTITY" != '-' ]]; then
+  if [[ "${SIGN_KIND:-developer-id}" == self-signed ]]; then
+    OPTIONS=(--options runtime --timestamp=none)
+  else
+    OPTIONS=(--options runtime --timestamp)
+  fi
+fi
 codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} --identifier ir.rootprompt.wakelane.helper "$BUNDLE/Contents/MacOS/WakelaneHelper"
 codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} "$BUNDLE"
 codesign --verify --deep --strict --verbose=2 "$BUNDLE"
+# Verify the same certificate/identifier requirements used by XPC, before packaging.
+if [[ "$IDENTITY" != '-' ]]; then
+  [[ "${SIGN_FINGERPRINT:-}" =~ ^[A-Fa-f0-9]{40}$ ]]
+  for id in ir.rootprompt.wakelane ir.rootprompt.wakelane.helper; do
+    target="$BUNDLE"
+    [[ "$id" != ir.rootprompt.wakelane.helper ]] || target="$BUNDLE/Contents/MacOS/WakelaneHelper"
+    requirement="identifier \"$id\" and certificate leaf = H\"$SIGN_FINGERPRINT\""
+    codesign --verify --strict -R="$requirement" "$target"
+    if codesign --verify --strict -R='identifier "ir.rootprompt.wakelane.invalid"' "$target" 2>/dev/null || \
+       codesign --verify --strict -R='certificate leaf = H"0000000000000000000000000000000000000000"' "$target" 2>/dev/null; then
+      echo 'Negative identity check unexpectedly succeeded' >&2; exit 1
+    fi
+  done
+fi
 rm -rf "$APP"
 mv "$BUNDLE" "$APP"
 printf '\nBuilt: %s\n' "$APP"

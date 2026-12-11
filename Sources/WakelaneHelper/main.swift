@@ -137,17 +137,17 @@ final class Service: NSObject, ClosedLidService {
 }
 final class Listener: NSObject, NSXPCListenerDelegate {
     let engine = Engine()
-    let team: String
-    init(team: String) { self.team = team }
+    let fingerprint: String
+    init(fingerprint: String) { self.fingerprint = fingerprint }
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
-        connection.setCodeSigningRequirement(requirement(identifier: appID, team: team))
+        connection.setCodeSigningRequirement(requirement(identifier: appID, fingerprint: fingerprint))
         connection.exportedInterface = NSXPCInterface(with: ClosedLidService.self)
         connection.exportedObject = Service(engine)
         connection.resume(); return true
     }
 }
-guard geteuid() == 0, let team = signedTeam() else { exit(78) }
-let delegate = Listener(team: team)
+guard geteuid() == 0, let fingerprint = signingCertificateFingerprint() else { exit(78) }
+let delegate = Listener(fingerprint: fingerprint)
 let listener = NSXPCListener(machServiceName: helperID)
 listener.delegate = delegate; listener.resume()
 RunLoop.main.run()
