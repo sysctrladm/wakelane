@@ -2,6 +2,12 @@
 
 All notable changes to Wakelane are documented here. Older entries describe historical development builds and their verification status at the time. For new installations, use the latest Wakelane release.
 
+## 0.3.4 — Compact installer
+
+- Match the Mailane-style 640 × 350-point DMG content layout, with 96-point Finder icons and 13-point labels.
+- Center the application and Applications link at (160, 175) and (480, 175), with a silver background, centered arrow and complete footer at 1× and Retina resolutions.
+- Retain native Finder window controls, strict signature validation, stable pinned dependencies, 16-point menu bar icons and automatic stable release publishing.
+
 ## 0.3.3 — Power-state and menu refinements
 
 - Clarify the power preference as “Pause when unplugged” and display the paused cup beside it.
